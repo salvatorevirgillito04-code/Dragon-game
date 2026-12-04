@@ -19,6 +19,7 @@ export class City {
       if (this.meshes[b.id]) this.scene.remove(this.meshes[b.id]);
       const g = this.make(b.id, grades[b.id]);
       const [x, , z] = b.pos; g.position.set(x, heightAt(x, z), z);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       this.scene.add(g); this.meshes[b.id] = g;
     }
   }

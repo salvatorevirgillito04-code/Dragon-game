@@ -16,6 +16,15 @@ python3 -m http.server 8000
 # poi apri http://localhost:8000
 ```
 
+## App Android (APK)
+
+```bash
+ANDROID_JAR=/percorso/android-34/android.jar BUILD_TOOLS=/percorso/build-tools/34.0.0 ./android/build.sh
+# uscita: android/build/vaelmar.apk
+```
+
+L'app è una WebView a schermo intero, in orizzontale, che contiene il gioco (nessuna connessione necessaria). Il tasto Indietro apre il menu. Qualità grafica regolabile in Opzioni (alta/media/bassa).
+
 ## Comandi
 
 | PC | Telefono | Azione |

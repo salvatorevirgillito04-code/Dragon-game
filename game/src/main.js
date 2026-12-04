@@ -17,11 +17,20 @@ import { questXp } from './data/quests.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-const quality = isTouch ? 0.55 : 1;
+// Qualità grafica: alta (PC), media (telefono), bassa (telefoni economici). Si cambia in Opzioni.
+let savedQ = null; try { savedQ = JSON.parse(localStorage.getItem('vaelmar-save-v1'))?.settings?.quality; } catch { /* nessun salvataggio */ }
+const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 1024, shadows: true, shadowRes: 2048, pr: 1.75 },
+  media: { k: 0.6, reflect: true, reflectRes: 512, shadows: true, shadowRes: 1024, pr: 1.5 },
+  bassa: { k: 0.4, reflect: false, reflectRes: 256, shadows: false, shadowRes: 512, pr: 1 } };
+const qName = QUALITY[savedQ] ? savedQ : (isTouch ? 'media' : 'alta');
+const Q = QUALITY[qName];
+const quality = Q.k;
 if (isTouch) document.body.classList.add('touch');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.3 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+renderer.shadowMap.enabled = Q.shadows;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -30,12 +39,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const game = { paused: true, running: false };
+const game = { paused: true, running: false, qName };
 window.__game = game; // utile per i test automatici
 
 function boot() {
   $('loading').textContent = 'Costruisco l\'arcipelago…';
-  const world = buildWorld(scene, quality);
+  const world = buildWorld(scene, quality, Q);
   const gs = new GameState((ev, d) => onEvent(ev, d));
   const input = new Input(canvas);
   input.invertY = gs.s.settings.invertY;
@@ -85,6 +94,9 @@ function boot() {
     if (!gs.s.completed.length && gs.s.active === 'm1.1') ui.toast('Atto I — Ali nella Tempesta', 'Brace ti ha accettato. Segui gli anelli di luce attorno al faro.', 'quest');
   };
   $('play').onclick = startGame;
+  // Hook per l'app Android: tasto Indietro e passaggio in background
+  game.onBack = () => { if (!game.running) return; if (ui.isOpen) ui.close(); else ui.open('diario'); };
+  game.onAppPause = () => { gs.s.pos = flight.pos.toArray(); gs.save(); audio.ctx?.suspend(); if (game.running && !ui.isOpen) ui.open('diario'); };
   $('newgame').onclick = () => { if (gs.s.completed.length === 0 || confirm('Cancellare il salvataggio e ricominciare?')) { gs.reset(); location.reload(); } };
   setInterval(() => { if (game.running) { gs.s.pos = flight.pos.toArray(); gs.save(); } }, 5000);
   requestAnimationFrame(loop);
@@ -249,6 +261,7 @@ function loop(now) {
   prevSin = sn;
   const sf = chase.update(dt, flight);
   audio.setWind(game.paused ? 0 : flight.speed, flight.pos.y);
+  world.followSun(flight.pos);
   world.update(dt, camera, t);
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (game.running) ui.update(dt, flight, sf, qs.objective());

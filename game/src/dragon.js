@@ -111,7 +111,7 @@ export class Dragon {
     this.rider.add(this.cape);
     this.root.add(this.rider);
 
-    this.group.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.phase = 0;
     this.time = 0;
   }

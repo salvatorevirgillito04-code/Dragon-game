@@ -143,7 +143,7 @@ export class UI {
     this.render();
     this.g.paused = true;
   }
-  close() { $('panel').classList.remove('on'); this.g.paused = false; this.g.gs.save(); }
+  close() { $('panel').classList.remove('on'); this.g.paused = false; this.g.gs.save(); if (this.g.running) this.g.audio.start(); }
 
   render() {
     const b = $('pbody');
@@ -253,6 +253,7 @@ export class UI {
     const st = this.g.gs.s.settings;
     return `<h3>Opzioni</h3>
       <div class="row"><div class="grow"><b>Inverti asse verticale</b><small>Muso in su tirando il mouse verso di te, come un aereo.</small></div><button class="btn ghost" data-opt="invertY">${st.invertY ? 'Attivo' : 'Spento'}</button></div>
+      <div class="row"><div class="grow"><b>Qualità grafica</b><small>Alta: riflessi e ombre nitidi (PC). Media: telefoni recenti. Bassa: telefoni economici. Riavvia il mondo.</small></div>${['alta', 'media', 'bassa'].map((q) => `<button class="btn ${this.g.qName === q ? '' : 'ghost'}" data-q="${q}">${q}</button>`).join('')}</div>
       <div class="row"><div class="grow"><b>Musica</b></div><button class="btn ghost" data-opt="music">${st.music ? 'Attiva' : 'Spenta'}</button></div>
       <div class="row"><div class="grow"><b>Nome del cavaliere</b></div><input id="pn" value="${esc(this.g.gs.s.name)}" maxlength="16" style="background:#111;color:#fff;border:1px solid #555;border-radius:6px;padding:6px"><button class="btn ghost" data-opt="name">Salva</button></div>
       <div class="row"><div class="grow"><b>Tempo di gioco</b><small>${Math.round(this.g.gs.s.stats.playTime / 60)} minuti · ${(this.g.gs.s.stats.distance / 1000).toFixed(1)} km volati</small></div></div>
@@ -269,6 +270,7 @@ export class UI {
     else if (d.opt === 'invertY') { g.gs.s.settings.invertY = !g.gs.s.settings.invertY; g.input.invertY = g.gs.s.settings.invertY; this.render(); }
     else if (d.opt === 'music') { g.gs.s.settings.music = !g.gs.s.settings.music; g.audio.musicOn = g.gs.s.settings.music; this.render(); }
     else if (d.opt === 'name') { const v = $('pn').value.trim(); if (v) g.gs.s.name = v; g.gs.save(); this.render(); }
+    else if (d.q) { g.gs.s.settings.quality = d.q; g.gs.s.pos = g.flight.pos.toArray(); g.gs.save(); location.reload(); }
     else if (d.opt === 'reset') { if (confirm('Cancellare davvero il salvataggio?')) { g.gs.reset(); location.reload(); } }
   }
 }
