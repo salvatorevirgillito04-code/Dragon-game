@@ -1,0 +1,262 @@
+// Vaelmar — Legami di Drago. Avvio, ciclo di gioco, combattimento, effetti.
+import * as THREE from 'three';
+import { buildWorld } from './world.js';
+import { Dragon } from './dragon.js';
+import { Flight, ChaseCamera } from './flight.js';
+import { Input } from './input.js';
+import { Particles } from './particles.js';
+import { GameAudio } from './audio.js';
+import { GameState } from './state.js';
+import { QuestSystem } from './questsys.js';
+import { City } from './city.js';
+import { UI } from './ui.js';
+import { heightAt, region, WORLD } from './terrain.js';
+import { DRAGON_SPECIES } from './data/progression.js';
+import { questXp } from './data/quests.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('c');
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const quality = isTouch ? 0.55 : 1;
+if (isTouch) document.body.classList.add('touch');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.3 : 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const game = { paused: true, running: false };
+window.__game = game; // utile per i test automatici
+
+function boot() {
+  $('loading').textContent = 'Costruisco l\'arcipelago…';
+  const world = buildWorld(scene, quality);
+  const gs = new GameState((ev, d) => onEvent(ev, d));
+  const input = new Input(canvas);
+  input.invertY = gs.s.settings.invertY;
+  const audio = new GameAudio(); audio.musicOn = gs.s.settings.music;
+  const sp = DRAGON_SPECIES.find((s) => s.id === gs.s.dragon.species) || DRAGON_SPECIES[0];
+  const dragon = new Dragon(sp);
+  scene.add(dragon.group);
+  const flight = new Flight();
+  if (gs.s.pos) flight.pos.fromArray(gs.s.pos);
+  flight.stamina = gs.dragonStats.stamina; flight.hp = gs.dragonStats.hp;
+  const chase = new ChaseCamera(camera);
+  const particles = new Particles(scene);
+  const city = new City(scene); city.build(gs.s.city);
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city });
+  const qs = new QuestSystem(scene, world, gs, {
+    toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
+    ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
+  });
+  game.qs = qs;
+  const ui = new UI(game); game.ui = ui;
+
+  // ripristina obiettivi già distrutti
+  world.targets.forEach((t, i) => {
+    if ((t.group === 'towers' && gs.s.towers.includes(world.targets.filter((x) => x.group === 'towers').indexOf(t))) || (t.group === 'galleon' && gs.s.galleonDown)) {
+      t.alive = false; t.mesh.visible = false;
+    }
+  });
+  qs.checkGlobal();
+
+  // tasti di menu
+  addEventListener('keydown', (e) => {
+    if (!game.running || e.target.tagName === 'INPUT') return;
+    const map = { KeyJ: 'diario', KeyM: 'mappa', KeyB: 'citta', KeyK: 'drago', KeyL: 'livelli', KeyP: 'opzioni', Tab: 'diario' };
+    if (map[e.code]) { if (ui.isOpen && ui.tab === map[e.code]) ui.close(); else ui.open(map[e.code]); }
+    if (e.code === 'Escape' && ui.isOpen) ui.close();
+  });
+  document.addEventListener('pointerlockchange', () => {
+    if (!input.locked && game.running && !ui.isOpen && !isTouch) { /* il suggerimento a schermo invita a ricliccare */ }
+  });
+
+  $('play').disabled = false; $('play').textContent = gs.s.completed.length || gs.s.level > 1 ? 'Continua' : 'Gioca';
+  $('loading').textContent = `Mondo pronto: ${world.treeCount} alberi, ${world.islands.length} isole volanti.`;
+  const startGame = () => {
+    $('title').classList.add('off'); $('hud').classList.add('on');
+    if (isTouch) $('touch').classList.add('on'); else canvas.requestPointerLock?.();
+    audio.start(); game.running = true; game.paused = false;
+    if (!gs.s.completed.length && gs.s.active === 'm1.1') ui.toast('Atto I — Ali nella Tempesta', 'Brace ti ha accettato. Segui gli anelli di luce attorno al faro.', 'quest');
+  };
+  $('play').onclick = startGame;
+  $('newgame').onclick = () => { if (gs.s.completed.length === 0 || confirm('Cancellare il salvataggio e ricominciare?')) { gs.reset(); location.reload(); } };
+  setInterval(() => { if (game.running) { gs.s.pos = flight.pos.toArray(); gs.save(); } }, 5000);
+  requestAnimationFrame(loop);
+}
+
+// ---------- Eventi di progressione ----------
+function onEvent(ev, d) {
+  const { ui, audio } = game;
+  if (!ui) return;
+  if (ev === 'levelup') {
+    audio.levelUp();
+    ui.toast(`Livello ${d.level}!`, d.items.map((i) => i.label).join(' · ') + ` · +${d.coins} monete`, 'levelup');
+    for (const it of d.items) if (it.type === 'egg') ui.toast('Un uovo si è schiuso!', `${it.label}: sceglilo nel pannello Drago (K).`, 'quest');
+  } else if (ev === 'dragonlevel') {
+    ui.toast(`Brace sale al livello ${d.level}`, 'Più veloce, più resistente, fiamma più calda.', 'done');
+  }
+}
+function onEgg(i) {
+  const { gs, audio, ui } = game;
+  audio.pickup();
+  const m = gs.addMaterials({ cristalli: 6 });
+  ui.toast(`Uovo perduto trovato (${gs.s.eggs.length}/${game.world.eggs.length})`, `+${m.cristalli} cristalli`, 'done');
+  gs.addXp(Math.round(questXp(4, gs.s.level)), 'Uovo'); gs.save();
+}
+
+// ---------- Combattimento ----------
+const shots = [], bolts = [];
+let fireCd = 0;
+const tmp = new THREE.Vector3(), mouthW = new THREE.Vector3();
+const FIRE_COL = new THREE.Color(1, 0.45, 0.12), BLUE_COL = new THREE.Color(0.35, 0.6, 1), SPLASH = new THREE.Color(0.85, 0.92, 1), SMOKE = new THREE.Color(0.35, 0.3, 0.28);
+
+function breathe() {
+  const { dragon, flight, audio, gs } = game;
+  dragon.head.localToWorld(mouthW.copy(dragon.mouth));
+  const dbl = gs.s.abilities.some((a) => a.startsWith('Doppio Soffio'));
+  const offs = dbl ? [-1.2, 1.2] : [0];
+  for (const o of offs) {
+    const p = mouthW.clone().addScaledVector(flight.right, o);
+    shots.push({ pos: p, vel: flight.forward.clone().multiplyScalar(flight.speed + 210), life: 2.2 });
+  }
+  gs.s.stats.fireballs++;
+  audio.fire();
+}
+
+function updateCombat(dt, t) {
+  const { world, particles, flight, gs, audio, ui, chase } = game;
+  const blue = gs.s.abilities.some((a) => a.startsWith('Fiamma Blu'));
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.life -= dt; s.pos.addScaledVector(s.vel, dt); s.vel.y -= 12 * dt;
+    particles.emit(s.pos, tmp.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6), blue ? BLUE_COL : FIRE_COL, 3.2, 0.35, 2.2);
+    let hit = s.life <= 0 || s.pos.y < Math.max(heightAt(s.pos.x, s.pos.z), WORLD.water);
+    for (const tg of world.targets) {
+      if (!tg.alive || s.pos.distanceTo(tg.pos) > tg.radius + 3) continue;
+      hit = true; tg.hp -= gs.dragonStats.fire;
+      particles.burst(s.pos, 18, { color: FIRE_COL, speed: 22, size: 4, life: 0.5 });
+      if (tg.hp <= 0) destroyTarget(tg);
+      break;
+    }
+    if (hit) { if (s.life > 0) particles.burst(s.pos, 14, { color: blue ? BLUE_COL : FIRE_COL, speed: 16, size: 3.5, life: 0.5 }); shots.splice(i, 1); }
+  }
+  // Le baliste e le torri sparano dardi al giocatore
+  for (const tg of world.targets) {
+    if (!tg.alive) continue;
+    const d = tg.pos.distanceTo(flight.pos);
+    tg.cd = (tg.cd ?? Math.random() * 2) - dt;
+    if (d < 480 && tg.cd <= 0) {
+      tg.cd = tg.group === 'towers' ? 2.2 : 3.2;
+      const lead = flight.pos.clone().addScaledVector(flight.forward, flight.speed * (d / 230));
+      bolts.push({ pos: tg.pos.clone().add(new THREE.Vector3(0, 4, 0)), vel: lead.sub(tg.pos).normalize().multiplyScalar(230), life: 3 });
+    }
+  }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; b.life -= dt; b.pos.addScaledVector(b.vel, dt);
+    particles.emit(b.pos, tmp.set(0, 0, 0), SMOKE, 1.6, 0.4, 1.5);
+    if (b.pos.distanceTo(flight.pos) < 5.5 && flight.rollT <= 0) {
+      flight.hp -= 9; ui.dmg = 1; chase.shake = 0.35; audio.hit(); bolts.splice(i, 1); continue;
+    }
+    if (b.life <= 0) bolts.splice(i, 1);
+  }
+}
+
+function destroyTarget(tg) {
+  const { world, particles, audio, gs, ui, chase, flight } = game;
+  tg.alive = false; audio.explosion();
+  if (flight.pos.distanceTo(tg.pos) < 200) chase.shake = 0.5;
+  particles.burst(tg.pos, 60, { color: FIRE_COL, speed: 40, size: 7, life: 1.1, grow: 2 });
+  particles.burst(tg.pos, 40, { color: SMOKE, speed: 18, size: 9, life: 2.2, grow: 2.2, grav: -6 });
+  if (tg.group === 'towers') {
+    const idx = world.targets.filter((x) => x.group === 'towers').indexOf(tg);
+    tg.falling = 0; gs.s.towers.push(idx);
+    const m = gs.addMaterials({ ferro: 25 });
+    ui.toast(`Torre della Catena abbattuta (${gs.s.towers.length}/5)`, `+${m.ferro} ferro`, 'done');
+    gs.addXp(questXp(5, gs.s.level), 'Torre');
+    game.qs.checkGlobal();
+  } else {
+    tg.mesh.visible = false;
+    if (world.targets.filter((x) => x.group === 'galleon').every((x) => !x.alive)) { gs.s.galleonDown = true; ui.toast('Il galeone è disarmato!', 'Le vele rosse si ritirano verso il Mare di Cenere.', 'done'); }
+  }
+  gs.save();
+}
+
+// ---------- Ciclo principale ----------
+let last = performance.now(), t = 0, prevSin = 0, splashCd = 0, lastRegion = '', regionCd = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const { world, input, flight, dragon, chase, particles, gs, qs, ui, audio } = game;
+  if (!world) return;
+  if (!game.paused) {
+    t += dt; gs.s.stats.playTime += dt;
+    const a = input.axes(dt);
+    const stats = gs.dragonStats;
+    const before = flight.pos.clone();
+    flight.update(dt, a, stats);
+    gs.s.stats.distance += before.distanceTo(flight.pos);
+    gs.addDragonXp(before.distanceTo(flight.pos) * 0.006);
+    if (input.wasPressed('KeyQ')) flight.barrelRoll(1) && audio.flap(0.8);
+    if (input.wasPressed('KeyE')) flight.barrelRoll(-1) && audio.flap(0.8);
+    fireCd -= dt;
+    if (a.fire && fireCd <= 0) { breathe(); fireCd = 0.24; }
+
+    for (const ev of flight.events) {
+      if (ev === 'impact') { ui.dmg = 1; chase.shake = 0.4; audio.hit(); particles.burst(flight.pos, 20, { color: new THREE.Color(0.5, 0.45, 0.35), speed: 15, size: 3, life: 0.8, grav: 10 }); }
+      if (ev === 'bigflap') { audio.flap(1.2); particles.burst(flight.pos.clone().add(new THREE.Vector3(0, -2, 0)), 16, { color: new THREE.Color(0.8, 0.85, 0.95), speed: 14, size: 2.5, life: 0.6 }); }
+    }
+    splashCd -= dt;
+    if ((flight.events.includes('splash') || flight.skimming) && splashCd <= 0) {
+      splashCd = 0.03;
+      const base = flight.pos.clone(); base.y = WORLD.water + 0.3;
+      const strength = flight.events.includes('splash') ? 1 : Math.max(0, 1 - (flight.pos.y - WORLD.water - 2.6) / 7);
+      for (let k = 0; k < 3; k++) particles.emit(base.clone().addScaledVector(flight.right, (Math.random() - 0.5) * 8),
+        tmp.set((Math.random() - 0.5) * 10, 8 + Math.random() * 16 * strength, (Math.random() - 0.5) * 10).addScaledVector(flight.forward, -flight.speed * 0.25), SPLASH, 2 + strength * 2.5, 0.9, 1.8, 30);
+      if (Math.random() < 0.08) audio.splash();
+    }
+    if (flight.hp <= 0) {
+      ui.toast('Brace è caduto!', 'Vi siete risvegliati al faro di Corvaldo.', 'fail'); audio.fail();
+      flight.pos.set(WORLD.village.x + 40, 120, WORLD.village.z - 260); flight.speed = 50; flight.pitch = 0; flight.hp = stats.hp; flight.stamina = stats.stamina; chase.init = false;
+      if (qs.quest) qs.beginStep();
+    }
+    // Scoperta delle regioni
+    regionCd -= dt;
+    const r = region(flight.pos.x, flight.pos.z);
+    if (r !== lastRegion && regionCd <= 0) {
+      lastRegion = r; regionCd = 2;
+      if (!gs.s.regions.includes(r)) {
+        gs.s.regions.push(r);
+        if (gs.s.regions.length > 1) { ui.toast(`Nuova regione: ${r}`, 'Scoperta registrata sulla mappa.', 'quest'); gs.addXp(questXp(3, gs.s.level), 'Esplorazione'); }
+      }
+    }
+    // torri che crollano
+    for (const tg of world.targets) if (tg.falling !== undefined && tg.falling < 1.5) {
+      tg.falling += dt; tg.mesh.rotation.z = Math.min(1.4, tg.falling * tg.falling * 0.9); tg.mesh.position.y -= dt * 6;
+      if (tg.falling >= 1.5) tg.mesh.visible = false;
+    }
+    updateCombat(dt, t);
+    qs.update(dt, flight.pos);
+  }
+  flight.applyTo(dragon.group);
+  dragon.update(dt, { flap: flight.flap, dive: flight.dive, speed: flight.speed, turn: flight.turn, pitch: flight.pitchIn });
+  const sn = Math.sin(dragon.phase);
+  if (!game.paused && prevSin > 0 && sn <= 0 && flight.flap > 0.35) audio.flap(flight.flap * 0.7);
+  prevSin = sn;
+  const sf = chase.update(dt, flight);
+  audio.setWind(game.paused ? 0 : flight.speed, flight.pos.y);
+  world.update(dt, camera, t);
+  particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+  if (game.running) ui.update(dt, flight, sf, qs.objective());
+  input.endFrame();
+  renderer.render(scene, camera);
+}
+
+// lascia disegnare la schermata del titolo prima della generazione del mondo
+setTimeout(() => {
+  try { boot(); } catch (e) { $('loading').textContent = 'Errore durante il caricamento: ' + e.message; console.error(e); }
+}, 30);

@@ -1,0 +1,38 @@
+# Vaelmar — Legami di Drago
+
+RPG open world sul volo in groppa ai draghi. Mondo, storia, personaggi e specie sono originali.
+
+- **Documento di design**: [`docs/GDD.md`](docs/GDD.md) (storia in 12 atti, 36 missioni principali ≈ 10 h, 60 secondarie ≈ 15 h, livelli 1–100 con premi, città, multigiocatore post-finale, piano di produzione)
+- **Tabelle** (missioni, livelli 1–100, costi): [`docs/TABELLE.md`](docs/TABELLE.md), generate dai dati
+- **Prototipo giocabile**: cartella [`game/`](game/) (browser, PC e telefono)
+
+## Avviare il prototipo
+
+I moduli JavaScript richiedono un piccolo server locale (aprire `index.html` con doppio clic non funziona):
+
+```bash
+cd game
+python3 -m http.server 8000
+# poi apri http://localhost:8000
+```
+
+## Comandi
+
+| PC | Telefono | Azione |
+|---|---|---|
+| Mouse / WASD | Joystick | Virata e quota |
+| Shift | SCATTO | Scatto (consuma stamina) |
+| Spazio | SU | Colpo d'ala verso l'alto |
+| Clic / F | FUOCO | Soffio di fuoco |
+| Q / E | ROLL | Avvitamento (schiva i dardi) |
+| C | FRENA | Frenata |
+| J · M · B · K · L | ☰ | Diario · Mappa · Città · Drago · Livelli |
+
+## Strumenti
+
+```bash
+node game/tools/validate.mjs     # controlla anelli, durate (10/25 h) e ritmo dei livelli
+node game/tools/gen-tables.mjs   # rigenera docs/TABELLE.md
+```
+
+three.js (licenza MIT) è incluso in `game/vendor/`.

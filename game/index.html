@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1017">
+<title>Vaelmar — Legami di Drago (prototipo)</title>
+<style>
+  :root { --gold: #e9c46a; --gold2: #ffdf8a; --ink: #0d1017; --panel: rgba(13,16,23,.82); --line: rgba(233,196,106,.35); --red: #c0392b; --txt: #f1ece1; --mut: #a9a395; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--txt); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#c { display: block; width: 100vw; height: 100vh; }
+  #fx { position: fixed; inset: 0; pointer-events: none; width: 100vw; height: 100vh; }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #hud.on { display: block; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(4px); }
+  #tl { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; gap: 10px; align-items: center; padding: 8px 12px 8px 8px; }
+  #lvl { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--gold); display: grid; place-items: center; font: 700 18px Georgia, serif; color: var(--gold2); background: radial-gradient(circle, #2a2312, #0d1017); }
+  #who b { font: 600 15px Georgia, serif; } #who small { color: var(--mut); display: block; font-size: 11px; }
+  .bar { height: 7px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; width: 170px; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b88a2b, var(--gold2)); transition: width .25s; }
+  #res { color: var(--mut); font-size: 11px; margin-top: 3px; }
+  #tracker { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; width: min(300px, 46vw); padding: 10px 12px; }
+  #tracker .k { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  #tracker .t { font: 600 15px Georgia, serif; margin: 2px 0; }
+  #tracker .o { font-size: 12.5px; color: #ddd6c6; } #tracker .p { font-size: 12px; color: var(--gold2); margin-top: 2px; }
+  #timer { font: 700 20px Georgia, serif; color: #fff; } #timer.low { color: #ff7a6b; }
+  #cross { position: absolute; left: 50%; top: 45%; width: 22px; height: 22px; margin: -11px; border: 2px solid rgba(255,255,255,.7); border-radius: 50%; }
+  #bl { position: absolute; left: 12px; bottom: max(12px, env(safe-area-inset-bottom)); padding: 6px; }
+  #minimap { display: block; width: 170px; height: 170px; border-radius: 8px; }
+  #hpbar > i { background: linear-gradient(90deg, #2f8f3a, #6bd66b); } #stbar > i { background: linear-gradient(90deg, #8a8a8a, #e8e8e8); }
+  #bl .bar { width: 170px; height: 6px; }
+  #br { position: absolute; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); text-align: right; padding: 8px 12px; min-width: 130px; }
+  #br .big { font: 700 22px Georgia, serif; } #br small { color: var(--mut); }
+  #region { font: italic 13px Georgia, serif; color: var(--gold2); }
+  #toasts { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; width: min(460px, 90vw); }
+  .toast { padding: 10px 16px; text-align: center; animation: tin .35s ease-out; width: 100%; }
+  .toast b { font: 600 16px Georgia, serif; display: block; color: var(--gold2); } .toast span { font-size: 13px; color: #e6dfd0; }
+  .toast.levelup { border-color: var(--gold); box-shadow: 0 0 30px rgba(233,196,106,.35); } .toast.levelup b { font-size: 22px; }
+  .toast.fail b { color: #ff8a7a; }
+  @keyframes tin { from { opacity: 0; transform: translateY(-10px); } }
+  #keys { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 11.5px; color: rgba(255,255,255,.75); text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  #hint { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); font: 600 15px Georgia, serif; text-shadow: 0 2px 6px #000; padding: 8px 14px; }
+  #vignette { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(200,0,0,0); transition: box-shadow .2s; }
+  /* Touch */
+  #touch { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #touch.on { display: block; }
+  #joy { position: absolute; left: 24px; bottom: 200px; width: 130px; height: 130px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.18); pointer-events: auto; }
+  #joy-knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .tbtn { position: absolute; width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(0,0,0,.3); color: #fff; font: 700 11px system-ui; display: grid; place-items: center; pointer-events: auto; }
+  .tbtn.on { background: rgba(233,196,106,.55); }
+  #btn-fire { right: 24px; bottom: 210px; width: 80px; height: 80px; border-color: #ff9a6b; }
+  #btn-boost { right: 112px; bottom: 200px; } #btn-up { right: 40px; bottom: 300px; } #btn-roll { right: 120px; bottom: 285px; } #btn-brake { right: 190px; bottom: 210px; width: 54px; height: 54px; }
+  #btn-menu { right: 12px; top: 140px; width: 50px; height: 50px; }
+  /* Pannelli */
+  #panel { position: fixed; inset: 0; display: none; background: rgba(5,7,10,.6); z-index: 10; }
+  #panel.on { display: grid; place-items: center; }
+  #pbox { width: min(980px, 96vw); height: min(680px, 92vh); display: flex; flex-direction: column; overflow: hidden; }
+  #tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
+  #tabs button { background: none; border: 0; color: var(--mut); padding: 12px 14px; font: 600 14px Georgia, serif; cursor: pointer; white-space: nowrap; }
+  #tabs button.on { color: var(--gold2); box-shadow: inset 0 -2px var(--gold); }
+  #tabs .x { margin-left: auto; color: var(--txt); }
+  #pbody { overflow-y: auto; padding: 16px 20px; flex: 1; user-select: text; -webkit-user-select: text; }
+  #pbody h3 { font: 600 17px Georgia, serif; color: var(--gold2); margin: 18px 0 8px; } #pbody h3:first-child { margin-top: 0; }
+  .row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.06); margin-bottom: 6px; background: rgba(255,255,255,.03); }
+  .row .grow { flex: 1; min-width: 0; } .row small { color: var(--mut); display: block; }
+  .row.done { opacity: .55; } .row.active { border-color: var(--gold); } .row.locked { opacity: .45; }
+  .tag { font-size: 10.5px; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--gold2); white-space: nowrap; }
+  .btn { background: linear-gradient(#e9c46a, #b88a2b); border: 0; color: #1a1406; font: 700 13px system-ui; padding: 8px 14px; border-radius: 7px; cursor: pointer; pointer-events: auto; }
+  .btn:disabled { filter: grayscale(1); opacity: .45; cursor: default; }
+  .btn.ghost { background: none; border: 1px solid var(--line); color: var(--txt); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .lvlgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+  .lv { padding: 6px 9px; border-radius: 7px; background: rgba(255,255,255,.04); font-size: 12px; }
+  .lv b { color: var(--gold2); } .lv.got { opacity: .5; } .lv.cur { outline: 1px solid var(--gold); } .lv.mil { background: rgba(233,196,106,.1); }
+  #bigmap { width: 100%; max-width: 620px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 10px; border: 1px solid var(--line); }
+  .stat { display: inline-block; margin: 0 14px 6px 0; } .stat b { color: var(--gold2); }
+  /* Schermata titolo */
+  #title { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 30%, rgba(20,24,36,.35), rgba(5,6,10,.92)); }
+  #title.off { display: none; }
+  #tbox { text-align: center; max-width: 640px; padding: 24px; }
+  #title h1 { font: 700 clamp(44px, 9vw, 86px)/1 Georgia, serif; margin: 0; letter-spacing: .08em; color: var(--gold2); text-shadow: 0 4px 30px rgba(233,196,106,.35); }
+  #title h2 { font: italic 400 clamp(16px, 3vw, 22px) Georgia, serif; margin: 6px 0 18px; color: #e6dfd0; }
+  #title p { color: #cfc8b8; font-size: 14px; line-height: 1.6; }
+  #title .btns { display: flex; gap: 10px; justify-content: center; margin: 18px 0; flex-wrap: wrap; }
+  #title .btn { font-size: 16px; padding: 12px 26px; }
+  #ctrl { font-size: 12.5px; color: var(--mut); line-height: 1.7; }
+  #ctrl kbd { border: 1px solid #555; border-radius: 4px; padding: 0 5px; color: #ddd; font: 11px monospace; }
+  #loading { color: var(--gold); font: italic 14px Georgia, serif; }
+  /* Layout touch (telefono/tablet): comandi in basso, HUD compatto in alto */
+  body.touch #keys { display: none; }
+  body.touch #tl { padding: 5px 9px 5px 5px; } body.touch #lvl { width: 36px; height: 36px; font-size: 15px; }
+  body.touch #tl .bar { width: 110px; } body.touch #res { font-size: 10px; }
+  body.touch #bl { left: 12px; bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 76px); padding: 4px; }
+  body.touch #minimap { width: 96px; height: 96px; } body.touch #bl .bar { width: 96px; height: 5px; }
+  body.touch #tracker { width: min(260px, 38vw); padding: 7px 10px; } body.touch #tracker .t { font-size: 13px; } body.touch #tracker .o { font-size: 11.5px; }
+  body.touch #br { right: auto; left: 50%; transform: translateX(-50%); bottom: max(8px, env(safe-area-inset-bottom)); padding: 4px 12px; min-width: 0; text-align: center; }
+  body.touch #br .big { font-size: 15px; } body.touch #region { display: none; }
+  body.touch #toasts { top: 66px; width: min(380px, 40vw); } body.touch .toast { padding: 6px 10px; } body.touch .toast b { font-size: 14px; } body.touch .toast span { font-size: 11.5px; }
+  body.touch #joy { left: max(24px, env(safe-area-inset-left)); bottom: 24px; }
+  body.touch #btn-fire { right: max(20px, env(safe-area-inset-right)); bottom: 20px; width: 78px; height: 78px; }
+  body.touch #btn-boost { right: 108px; bottom: 16px; } body.touch #btn-up { right: 26px; bottom: 108px; }
+  body.touch #btn-roll { right: 106px; bottom: 96px; width: 58px; height: 58px; } body.touch #btn-brake { right: 184px; bottom: 18px; width: 52px; height: 52px; }
+  body.touch #btn-menu { right: auto; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: 46px; height: 46px; }
+  body.touch #cross { top: 42%; }
+  @media (max-width: 700px) { #keys { display: none; } #minimap { width: 120px; height: 120px; } #bl .bar { width: 120px; } #tl .bar { width: 120px; } #br .big { font-size: 17px; } #tracker { width: 48vw; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="fx"></canvas>
+
+<div id="hud">
+  <div id="vignette"></div>
+  <div id="tl" class="card">
+    <div id="lvl">1</div>
+    <div id="who"><b id="pname">Arin</b><small id="ptitle">Apprendista del Faro</small>
+      <div class="bar" id="xpbar"><i></i></div><div id="res"></div></div>
+  </div>
+  <div id="tracker" class="card"></div>
+  <div id="cross"></div>
+  <div id="bl" class="card"><canvas id="minimap" width="340" height="340"></canvas>
+    <div class="bar" id="hpbar"><i></i></div><div class="bar" id="stbar"><i></i></div></div>
+  <div id="br" class="card"><div class="big"><span id="spd">0</span> <small>km/h</small></div><div><span id="alt">0</span> <small>m quota</small></div><div id="region"></div></div>
+  <div id="toasts"></div>
+  <div id="hint"></div>
+  <div id="keys">Mouse/WASD virata · <b>Shift</b> scatto · <b>Spazio</b> colpo d'ala · <b>Clic/F</b> soffio · <b>Q/E</b> avvitamento · <b>C</b> frena · <b>J</b> diario · <b>M</b> mappa · <b>B</b> città · <b>K</b> drago · <b>L</b> livelli · <b>Esc</b> menu</div>
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joy-knob"></div></div>
+  <div class="tbtn" id="btn-fire">FUOCO</div>
+  <div class="tbtn" id="btn-boost">SCATTO</div>
+  <div class="tbtn" id="btn-up">SU</div>
+  <div class="tbtn" id="btn-roll">ROLL</div>
+  <div class="tbtn" id="btn-brake">FRENA</div>
+  <div class="tbtn" id="btn-menu">☰</div>
+</div>
+
+<div id="panel"><div id="pbox" class="card"><div id="tabs"></div><div id="pbody"></div></div></div>
+
+<div id="title"><div id="tbox">
+  <h1>VAELMAR</h1>
+  <h2>Legami di Drago</h2>
+  <p>Nell'arcipelago di Vaelmar le isole più antiche galleggiano nel cielo, sostenute dalla Radice, un intreccio di cristalli nato dal cuore del Primo Drago. Da tre generazioni uomini e draghi si combattono, mentre l'Ordine della Catena Muta incatena i draghi e strappa le Pietre d'Aria dalle montagne.<br>Dopo la tempesta che ha spento il faro di Corvaldo, hai trovato <b>Brace</b>, un giovane Ombravento nero. Ora vola con lui.</p>
+  <div class="btns"><button class="btn" id="play" disabled>Carico il mondo…</button><button class="btn ghost" id="newgame">Nuova partita</button></div>
+  <div id="ctrl"><b>PC:</b> clic per catturare il mouse · <kbd>Mouse</kbd>/<kbd>WASD</kbd> virata · <kbd>Shift</kbd> scatto · <kbd>Spazio</kbd> colpo d'ala · <kbd>Clic</kbd>/<kbd>F</kbd> soffio · <kbd>Q</kbd>/<kbd>E</kbd> avvitamento · <kbd>C</kbd> frena<br><b>Telefono:</b> joystick a sinistra, pulsanti a destra, ☰ per il menu.</div>
+  <div id="loading"></div>
+</div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
