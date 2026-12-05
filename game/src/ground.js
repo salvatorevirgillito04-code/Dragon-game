@@ -5,9 +5,13 @@ import { heightAt, WORLD } from './terrain.js';
 import { FLOATING_ISLANDS } from './data/layout.js';
 import { loadAnimated, fitAnimated } from './models.js';
 
-const WALK = 5.5, RUN = 15, PET_RUN = 17;
+// Velocità tarate sulle animazioni (misurate sul piede d'appoggio), così i piedi non scivolano:
+// camminata Tripo 2.0 m/s, corsa 6.4 m/s, passo del drago 5 m/s (a grandezza di gioco).
+const ANIM_WALK = 2.0, ANIM_RUN = 6.4, ANIM_PET = 5.0;
+const WALK = 2.7, RUN = 8.5, PET_MAX = 11, PET_TURN = 1.6;
+const FACE_X = -Math.PI / 2; // i personaggi Tripo guardano verso +X: li giro verso +Z
 const MOUNT_DIST = 14;   // distanza per risalire in sella
-const RIDER_H = 3.2, PET_LEN = 17;
+const RIDER_H = 3.2, PET_LEN = 13;
 const tmpV = new THREE.Vector3();
 
 const lerpAngle = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
@@ -17,7 +21,7 @@ export class Ground {
     this.phase = 'fly';
     this.colliders = colliders;
     this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0;
-    this.camYaw = 0; this.camPitch = 0.32; this.mouseIdle = 9;
+    this.camYaw = 0; this.camPitch = 0.26; this.petMoving = false; this.mouseIdle = 9;
     this.petPos = new THREE.Vector3(); this.petYaw = 0; this.petSpeed = 0; this.calling = false;
     this.landT = 0; this.landFrom = new THREE.Vector3(); this.landTo = new THREE.Vector3();
     this.hint = '';
@@ -34,7 +38,7 @@ export class Ground {
     this.riderAnim = null; this.petAnim = null;
     loadAnimated('rider_walk').then((g) => {
       if (!g) return;
-      this.rider.clear(); this.rider.add(fitAnimated(g.scene, { height: RIDER_H }));
+      this.rider.clear(); this.rider.add(fitAnimated(g.scene, { height: RIDER_H }, FACE_X));
       this.riderAnim = makeActions(g.scene, g.animations, ['idle', 'walk', 'run']);
     });
     loadAnimated('dragon_walk').then((g) => {
@@ -83,8 +87,8 @@ export class Ground {
   dismount(flight) {
     this.phase = 'walk';
     this.petPos.copy(this.landTo); this.petYaw = flight.yaw; this.petSpeed = 0; this.calling = false;
-    // il cavaliere scende sul fianco sinistro del drago
-    const side = new THREE.Vector3(Math.cos(flight.yaw), 0, -Math.sin(flight.yaw));
+    // il cavaliere scende sul fianco destro del drago: così il drago resta alla sua sinistra, dove poi cammina
+    const side = new THREE.Vector3(-Math.cos(flight.yaw), 0, Math.sin(flight.yaw));
     this.pos.copy(this.petPos).addScaledVector(side, 10);
     if (heightAt(this.pos.x, this.pos.z) < WORLD.water + 0.5) this.pos.copy(this.petPos).addScaledVector(side, -10);
     this.pos.y = heightAt(this.pos.x, this.pos.z);
@@ -121,7 +125,7 @@ export class Ground {
       // destra sullo schermo = (-cos, 0, sin) dello yaw della telecamera
       const wx = fx * mv.y - Math.cos(this.camYaw) * mv.x, wz = fz * mv.y + Math.sin(this.camYaw) * mv.x;
       this.yaw = lerpAngle(this.yaw, Math.atan2(wx, wz), Math.min(1, dt * 10));
-      if (this.mouseIdle > 1.2) this.camYaw = lerpAngle(this.camYaw, this.yaw, Math.min(1, dt * 1.2 * len));
+      if (this.mouseIdle > 1.2) this.camYaw = lerpAngle(this.camYaw, this.yaw, Math.min(1, dt * 2.2 * len));
     }
     if (this.speed > 0.05) {
       const nx = this.pos.x + Math.sin(this.yaw) * this.speed * dt, nz = this.pos.z + Math.cos(this.yaw) * this.speed * dt;
@@ -133,27 +137,37 @@ export class Ground {
     this.push(this.pos, 1.2);
     this.pos.y = heightAt(this.pos.x, this.pos.z);
 
-    // il drago cammina al fianco destro del cavaliere, un po' avanti (così la telecamera vede entrambi)
-    const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw), fx2 = Math.sin(this.yaw), fz2 = Math.cos(this.yaw);
-    const side = this.calling ? 5 : 11, ahead = this.calling ? 0 : 3;
-    const tx = this.pos.x + rx * side + fx2 * ahead, tz = this.pos.z + rz * side + fz2 * ahead;
+    // il drago cammina alla sinistra del cavaliere (rispetto alla telecamera), un po' avanti:
+    // così non si mette mai tra la telecamera e il cavaliere
+    const cfx = Math.sin(this.camYaw), cfz = Math.cos(this.camYaw), clx = Math.cos(this.camYaw), clz = -Math.sin(this.camYaw);
+    const side = this.calling ? 4 : 12, ahead = this.calling ? 0 : 8;
+    const tx = this.pos.x + clx * side + cfx * ahead, tz = this.pos.z + clz * side + cfz * ahead;
     const toT = tmpV.set(tx - this.petPos.x, 0, tz - this.petPos.z);
     const d = toT.length();
-    let pv = 0;
-    if (d > 2.5) pv = Math.min(PET_RUN, d * 1.4 + (this.calling ? 8 : 0));
-    this.petSpeed += (pv - this.petSpeed) * Math.min(1, dt * 3);
-    if (this.petSpeed > 0.3 && d > 0.5) this.petYaw = lerpAngle(this.petYaw, Math.atan2(toT.x, toT.z), Math.min(1, dt * 4));
-    else this.petYaw = lerpAngle(this.petYaw, this.yaw, Math.min(1, dt * 1.5));
-    if (this.petSpeed > 0.1) {
-      const step = Math.min(this.petSpeed * dt, d);
-      this.petPos.x += Math.sin(this.petYaw) * step;
-      this.petPos.z += Math.cos(this.petYaw) * step;
+    // si muove solo se il punto è abbastanza lontano (con isteresi), altrimenti si ferma e si gira piano come il cavaliere
+    if (d > (this.petMoving ? 1.5 : 5)) this.petMoving = true; else if (this.petMoving) this.petMoving = false;
+    let turnTo = this.yaw, pv = 0;
+    if (this.petMoving) {
+      turnTo = Math.atan2(toT.x, toT.z);
+      let diff = turnTo - this.petYaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      // va al passo del cavaliere più quanto serve per recuperare; se deve girarsi molto rallenta e curva
+      pv = Math.min(PET_MAX, this.speed + Math.max(0, d - 2) * 0.9 + (this.calling ? 5 : 0)) * THREE.MathUtils.clamp(1.25 - Math.abs(diff) / 1.6, 0.25, 1);
+    }
+    this.petSpeed += (pv - this.petSpeed) * Math.min(1, dt * 2.5);
+    { // curva con velocità angolare limitata: niente giri su sé stesso di scatto
+      let diff = turnTo - this.petYaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      const maxT = (this.petMoving ? PET_TURN : 0.8) * dt;
+      this.petYaw += THREE.MathUtils.clamp(diff, -maxT, maxT);
+    }
+    if (this.petSpeed > 0.05) {
+      this.petPos.x += Math.sin(this.petYaw) * this.petSpeed * dt;
+      this.petPos.z += Math.cos(this.petYaw) * this.petSpeed * dt;
     }
     this.push(this.petPos, 5);
     this.petPos.y = Math.max(heightAt(this.petPos.x, this.petPos.z), WORLD.water - 1);
     // non sovrapporsi al cavaliere
     const ox = this.petPos.x - this.pos.x, oz = this.petPos.z - this.pos.z, od = Math.hypot(ox, oz);
-    if (od < 4.5 && od > 0.01) { this.petPos.x = this.pos.x + ox / od * 4.5; this.petPos.z = this.pos.z + oz / od * 4.5; }
+    if (od < 6 && od > 0.01) { this.petPos.x = this.pos.x + ox / od * 6; this.petPos.z = this.pos.z + oz / od * 6; }
 
     const near = this.petPos.distanceTo(this.pos) <= MOUNT_DIST;
     this.hint = near ? 'Premi SALI (G) per montare in sella' : this.calling ? 'Il tuo drago sta arrivando…' : '';
@@ -165,14 +179,15 @@ export class Ground {
       const r = this.riderAnim, s = this.speed;
       const wRun = THREE.MathUtils.clamp((s - WALK) / (RUN - WALK), 0, 1), wWalk = THREE.MathUtils.clamp(s / WALK, 0, 1) * (1 - wRun);
       r.set({ idle: 1 - Math.max(wWalk, wRun), walk: wWalk, run: wRun });
-      if (r.walk) r.walk.timeScale = THREE.MathUtils.clamp(s / WALK, 0.6, 1.4);
-      if (r.run) r.run.timeScale = THREE.MathUtils.clamp(s / RUN, 0.7, 1.2);
+      // cadenza dei passi proporzionale alla velocità reale: il piede resta fermo a terra
+      if (r.walk) r.walk.timeScale = THREE.MathUtils.clamp(s / ANIM_WALK, 0.5, 1.6);
+      if (r.run) r.run.timeScale = THREE.MathUtils.clamp(s / ANIM_RUN, 0.6, 1.5);
       r.mixer.update(dt);
     }
     if (this.petAnim) {
-      const p = this.petAnim, w = THREE.MathUtils.clamp(this.petSpeed / 3, 0, 1);
-      p.set({ walk: w });
-      if (p.walk) p.walk.timeScale = THREE.MathUtils.clamp(this.petSpeed / 8, 0.5, 2.2);
+      const p = this.petAnim, w = THREE.MathUtils.clamp(this.petSpeed / 1.5, 0, 1);
+      p.set({ walk: w }); // da fermo torna alla posa a riposo (in piedi sulle quattro zampe)
+      if (p.walk) p.walk.timeScale = THREE.MathUtils.clamp(this.petSpeed / ANIM_PET, 0.3, 2.2);
       p.mixer.update(dt);
     }
 
@@ -191,15 +206,17 @@ export class Ground {
   }
 
   updateCamera(dt, camera) {
-    const dist = 15, f = new THREE.Vector3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
-    const desired = this.pos.clone().addScaledVector(f, -dist * Math.cos(this.camPitch)).add(new THREE.Vector3(-Math.cos(this.camYaw) * 3, 0, Math.sin(this.camYaw) * 3)).add(new THREE.Vector3(0, 2.6 + dist * Math.sin(this.camPitch), 0));
+    // terza persona vicina, sopra la spalla destra
+    const dist = 9.5, f = new THREE.Vector3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
+    const right = new THREE.Vector3(-Math.cos(this.camYaw), 0, Math.sin(this.camYaw));
+    const desired = this.pos.clone().addScaledVector(f, -dist * Math.cos(this.camPitch)).addScaledVector(right, 1.3).add(new THREE.Vector3(0, 2.4 + dist * Math.sin(this.camPitch), 0));
     // la telecamera non entra nel corpo del drago
     const px = desired.x - this.petPos.x, pz = desired.z - this.petPos.z, pd = Math.hypot(px, pz);
-    if (pd < 11 && pd > 0.01) { desired.x = this.petPos.x + px / pd * 11; desired.z = this.petPos.z + pz / pd * 11; }
+    if (pd < 7 && pd > 0.01) { desired.x = this.petPos.x + px / pd * 7; desired.z = this.petPos.z + pz / pd * 7; }
     const gh = Math.max(heightAt(desired.x, desired.z), WORLD.water) + 1.2;
     if (desired.y < gh) desired.y = gh;
     // guarda un po' verso il drago, così restano in campo entrambi
-    const look = this.pos.clone().add(new THREE.Vector3(-Math.cos(this.camYaw) * 3, 2.6, Math.sin(this.camYaw) * 3));
+    const look = this.pos.clone().addScaledVector(right, 1.3).add(new THREE.Vector3(0, 2.4, 0));
     const c = this.cam;
     if (!c.init) { c.pos.copy(camera.position); c.look.copy(look); c.init = true; }
     c.pos.lerp(desired, 1 - Math.exp(-dt * 6)); c.look.lerp(look, 1 - Math.exp(-dt * 12));

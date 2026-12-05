@@ -9,7 +9,7 @@ const TYPES = [
   { name: 'npc_woman', h: 3.0, n: 3 }, { name: 'npc_smith', h: 3.35, n: 2 }, { name: 'npc_guard', h: 3.3, n: 3 },
   { name: 'npc_merchant', h: 3.2, n: 2 }, { name: 'npc_boy', h: 2.1, n: 3 }, { name: 'npc_elder', h: 3.0, n: 2 },
 ];
-const WALK = 2.4, SHOW = 450, ANIM = 220;
+const WALK = 2.0, SHOW = 450, ANIM = 220;
 const lerpAngle = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
 
 export class Villagers {
@@ -24,7 +24,7 @@ export class Villagers {
       this.list.push(v);
       loadAnimated(t.name).then((g) => {
         if (!g) return;
-        v.group.add(fitAnimated(g.scene, { height: t.h * (0.95 + rnd() * 0.1) }));
+        v.group.add(fitAnimated(g.scene, { height: t.h * (0.95 + rnd() * 0.1) }, -Math.PI / 2)); // i modelli Tripo guardano verso +X
         const mixer = new THREE.AnimationMixer(g.scene), acts = {};
         for (const n of ['idle', 'walk']) {
           const c = g.animations.find((a) => a.name.toLowerCase().includes(n)); if (!c) continue;
@@ -77,7 +77,7 @@ export class Villagers {
       v.group.position.copy(v.pos); v.group.rotation.y = v.yaw;
       if (v.anim && d < ANIM) {
         const w = Math.min(1, v.speed / WALK);
-        v.anim.walk?.setEffectiveWeight(w); v.anim.idle?.setEffectiveWeight(1 - w);
+        v.anim.walk?.setEffectiveWeight(w); v.anim.idle?.setEffectiveWeight(1 - w); if (v.anim.walk) v.anim.walk.timeScale = Math.max(0.5, v.speed / WALK);
         v.anim.mixer.update(dt);
       }
     }
