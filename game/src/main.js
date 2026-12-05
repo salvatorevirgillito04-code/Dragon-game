@@ -10,6 +10,8 @@ import { GameState } from './state.js';
 import { QuestSystem } from './questsys.js';
 import { City } from './city.js';
 import { Ground } from './ground.js';
+import { Grass } from './grass.js';
+import { modelCfg } from './models.js';
 import { UI } from './ui.js';
 import { heightAt, region, WORLD } from './terrain.js';
 import { DRAGON_SPECIES, CITY_BUILDINGS } from './data/progression.js';
@@ -65,7 +67,20 @@ window.__game = game; // utile per i test automatici
 
 function boot() {
   $('loading').textContent = 'Costruisco l\'arcipelago…';
+  modelCfg.hd = qName === 'alta';
   const world = buildWorld(scene, quality, Q);
+  // Luce ambientale realistica: il cielo (e un suolo erboso) diventano una mappa d'ambiente PBR,
+  // così pelle, metallo e scaglie dei modelli riflettono il cielo invece di restare spenti.
+  {
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), world.skyMat));
+    const grd = new THREE.Mesh(new THREE.CircleGeometry(100, 32), new THREE.MeshBasicMaterial({ color: 0x4f6234 }));
+    grd.rotation.x = -Math.PI / 2; grd.position.y = -2; envScene.add(grd);
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(envScene, 0.02).texture;
+    scene.environmentIntensity = 0.75;
+    pm.dispose();
+  }
   const gs = new GameState((ev, d) => onEvent(ev, d));
   const input = new Input(canvas);
   input.invertY = gs.s.settings.invertY;
@@ -81,7 +96,8 @@ function boot() {
   const city = new City(scene); city.build(gs.s.city);
   for (const b of CITY_BUILDINGS) world.colliders.push({ x: b.pos[0], z: b.pos[2], r: b.id === 'sala' ? 17 : b.id === 'torre' ? 8 : 12 });
   const ground = new Ground(scene, world.colliders);
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground });
+  const grass = new Grass(scene, qName);
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -323,6 +339,7 @@ function loop(now) {
   audio.setWind(game.paused || onFoot ? 0 : flight.speed, flight.pos.y);
   world.followSun(flight.pos);
   world.update(dt, camera, t);
+  game.grass.update(dt, flight.pos, t);
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (game.running) ui.update(dt, flight, sf, qs.objective());
   input.endFrame();

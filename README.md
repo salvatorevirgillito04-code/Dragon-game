@@ -23,7 +23,7 @@ ANDROID_JAR=/percorso/android-34/android.jar BUILD_TOOLS=/percorso/build-tools/3
 # uscita: android/build/vaelmar.apk
 ```
 
-L'app è una WebView a schermo intero, in orizzontale, che contiene il gioco (nessuna connessione necessaria). Il tasto Indietro apre il menu. Qualità grafica regolabile in Opzioni: alta 1080p, media 900p, bassa 720p (risoluzione interna sul lato corto, sempre fra 720p e 1080p). Se il telefono non regge, la risoluzione scende da sola a passi di 90 righe, mai sotto 720p, e risale quando c'è margine. Antialiasing sempre attivo.
+L'app è una WebView a schermo intero, in orizzontale, che contiene il gioco (nessuna connessione necessaria). Il tasto Indietro apre il menu. Qualità grafica regolabile in Opzioni: alta 1080p, media 900p, bassa 720p (risoluzione interna sul lato corto, sempre fra 720p e 1080p). Se il telefono non regge, la risoluzione scende da sola a passi di 90 righe, mai sotto 720p, e risale quando c'è margine. Antialiasing sempre attivo. Luce ambientale dal cielo sui modelli (riflessi realistici su pelle, metallo e scaglie); in qualità alta drago e cavaliere usano texture a 2048 px; in alta e media c'è erba 3D mossa dal vento attorno al giocatore.
 
 **A piedi:** premi **G** (o il pulsante SCENDI) per far atterrare il drago e scendere; il cavaliere cammina (WASD/joystick) o corre (Shift/CORRI) e il drago lo segue al fianco. **G**/SALI vicino al drago per risalire; se è lontano, lo chiami e arriva da te. Non si atterra su acqua, isole volanti o sopra le nubi.
 I file del gioco sono serviti dalla WebView all'indirizzo interno `https://appassets.androidplatform.net/www/` (così le texture funzionano in WebGL).

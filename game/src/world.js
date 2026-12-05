@@ -54,6 +54,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), skyMat);
   sky.frustumCulled = false; sky.renderOrder = -10;
   scene.add(sky);
+  world.skyMat = skyMat;
   world.updaters.push((dt, cam) => sky.position.copy(cam.position));
 
   // --- Terreno -----------------------------------------------------------

@@ -5,17 +5,21 @@ import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '../vendor/addons/utils/SkeletonUtils.js';
 
 const loader = new GLTFLoader();
+// In qualità alta drago e cavaliere usano la versione con texture di colore a 2048 px
+export const modelCfg = { hd: false };
+const HD = new Set(['dragon', 'rider', 'rider_walk', 'dragon_walk']);
+const file = (name) => './assets/models/' + name + (modelCfg.hd && HD.has(name) ? '_hd' : '') + '.glb';
 const cache = new Map();
 
 export function loadModel(name) {
   if (!cache.has(name)) {
-    cache.set(name, loader.loadAsync('./assets/models/' + name + '.glb').then((g) => {
+    cache.set(name, loader.loadAsync(file(name)).then((g) => {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
         const m = o.material;
-        // senza mappa d'ambiente il metallo risulta nero: lo teniamo basso
-        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.15); m.roughness = Math.max(m.roughness, 0.6); }
+        // con la mappa d'ambiente del cielo i materiali PBR restano quasi come escono da Tripo
+        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.7); m.roughness = Math.max(m.roughness, 0.3); if (m.map) m.map.anisotropy = 8; }
       });
       return g.scene;
     }).catch((e) => { console.warn('Modello non caricato:', name, e.message); return null; }));
@@ -53,12 +57,12 @@ export function swapIn(group, name, fit, rotY = 0, keep = []) {
 const animCache = new Map();
 export function loadAnimated(name) {
   if (!animCache.has(name)) {
-    animCache.set(name, loader.loadAsync('./assets/models/' + name + '.glb').then((g) => {
+    animCache.set(name, loader.loadAsync(file(name)).then((g) => {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
         const m = o.material;
-        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.15); m.roughness = Math.max(m.roughness, 0.6); }
+        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.7); m.roughness = Math.max(m.roughness, 0.3); if (m.map) m.map.anisotropy = 8; }
       });
       return g;
     }).catch((e) => { console.warn('Modello animato non caricato:', name, e.message); return null; }));
