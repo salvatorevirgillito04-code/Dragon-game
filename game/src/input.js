@@ -65,6 +65,19 @@ export class Input {
       const off = () => { this.buttons[key] = false; el.classList.remove('on'); };
       el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
     }
+    const mount = document.getElementById('btn-mount');
+    mount?.addEventListener('touchstart', (e) => { this.pressed.add('KeyG'); mount.classList.add('on'); e.preventDefault(); }, { passive: false });
+    mount?.addEventListener('touchend', () => mount.classList.remove('on'));
+    // a piedi: trascinare sulla parte destra dello schermo gira la telecamera
+    let lookId = null, lx = 0, ly = 0;
+    this.canvas.addEventListener('touchstart', (e) => {
+      for (const t of e.changedTouches) if (lookId === null && t.clientX > innerWidth * 0.4) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
+    }, { passive: true });
+    this.canvas.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) if (t.identifier === lookId) { this.mouse.dx += (t.clientX - lx) * 1.6; this.mouse.dy += (t.clientY - ly) * 1.6; lx = t.clientX; ly = t.clientY; }
+    }, { passive: true });
+    const lend = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+    this.canvas.addEventListener('touchend', lend); this.canvas.addEventListener('touchcancel', lend);
     const roll = document.getElementById('btn-roll');
     roll?.addEventListener('touchstart', (e) => { this.pressed.add('KeyE'); e.preventDefault(); }, { passive: false });
   }
@@ -91,6 +104,20 @@ export class Input {
       up: k.has('Space') || this.buttons.up,
       brake: k.has('KeyC') || k.has('ControlLeft') || this.buttons.brake,
     };
+  }
+
+  // Assi per camminare: x = destra, y = avanti, look = rotazione telecamera
+  move() {
+    const k = this.keys;
+    let x = 0, y = 0;
+    if (k.has('KeyW') || k.has('ArrowUp')) y += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) y -= 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) x -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) x += 1;
+    if (this.touch.active) { x += this.touch.x; y -= this.touch.y; }
+    const lookX = this.mouse.dx * 0.0035, lookY = this.mouse.dy * 0.0025 * (this.invertY ? -1 : 1);
+    this.mouse.dx = 0; this.mouse.dy = 0;
+    return { x, y, lookX, lookY, run: k.has('ShiftLeft') || k.has('ShiftRight') || this.buttons.boost };
   }
 
   wasPressed(code) { return this.pressed.has(code); }

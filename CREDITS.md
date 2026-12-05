@@ -28,3 +28,5 @@ poi alleggeriti per il telefono (texture 1024/512 px in JPEG). Prima della pubbl
 | `game/assets/models/house1.glb`, `house2.glb` | case del villaggio di Corvaldo |
 | `game/assets/models/lighthouse.glb` | faro |
 | `game/assets/models/egg.glb` | uovo di drago |
+| `game/assets/models/rider_walk.glb` | cavaliere in piedi, con scheletro e animazioni fermo/cammina/corre (rig e animazioni Tripo) |
+| `game/assets/models/dragon_walk.glb` | drago a terra con scheletro quadrupede e camminata (rig e animazione Tripo) |

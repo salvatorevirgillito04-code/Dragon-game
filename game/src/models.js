@@ -2,6 +2,7 @@
 // Ogni modello sostituisce la versione semplice quando ha finito di caricare: se un file manca, resta quella.
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from '../vendor/addons/utils/SkeletonUtils.js';
 
 const loader = new GLTFLoader();
 const cache = new Map();
@@ -46,4 +47,34 @@ export function swapIn(group, name, fit, rotY = 0, keep = []) {
     group.add(m);
     return m;
   });
+}
+
+// Modello animato (con scheletro): restituisce una copia indipendente e le sue animazioni.
+const animCache = new Map();
+export function loadAnimated(name) {
+  if (!animCache.has(name)) {
+    animCache.set(name, loader.loadAsync('./assets/models/' + name + '.glb').then((g) => {
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+        const m = o.material;
+        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.15); m.roughness = Math.max(m.roughness, 0.6); }
+      });
+      return g;
+    }).catch((e) => { console.warn('Modello animato non caricato:', name, e.message); return null; }));
+  }
+  return animCache.get(name).then((g) => g && { scene: SkeletonUtils.clone(g.scene), animations: g.animations });
+}
+
+// Come fitted(), ma per modelli con scheletro (misura senza clonare di nuovo).
+export function fitAnimated(scene, fit, rotY = 0) {
+  scene.rotation.y = rotY;
+  const holder = new THREE.Group(); holder.add(scene);
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
+  const k = fit.height ? fit.height / size.y : fit.length ? fit.length / Math.max(size.x, size.z) : fit.width / Math.max(size.x, size.z);
+  const c = box.getCenter(new THREE.Vector3());
+  scene.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  scene.scale.setScalar(k);
+  return holder;
 }

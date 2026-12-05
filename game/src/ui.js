@@ -73,7 +73,7 @@ export class UI {
     this.drawFx(dt, sf, f);
     this.dmg = Math.max(0, this.dmg - dt * 1.5);
     $('vignette').style.boxShadow = `inset 0 0 160px rgba(200,0,0,${(this.dmg * 0.6).toFixed(2)})`;
-    $('hint').textContent = f.outOfBounds ? 'Le correnti ti riportano verso l\'arcipelago…' : (!this.g.input.isTouch && !this.g.input.locked ? 'Clicca per prendere il controllo di Brace' : '');
+    $('hint').textContent = this.g.ground?.hint ? this.g.ground.hint : f.outOfBounds ? 'Le correnti ti riportano verso l\'arcipelago…' : (!this.g.input.isTouch && !this.g.input.locked ? 'Clicca per prendere il controllo di Brace' : '');
   }
 
   drawMinimap(f, o) {

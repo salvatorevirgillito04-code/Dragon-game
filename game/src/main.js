@@ -9,9 +9,10 @@ import { GameAudio } from './audio.js';
 import { GameState } from './state.js';
 import { QuestSystem } from './questsys.js';
 import { City } from './city.js';
+import { Ground } from './ground.js';
 import { UI } from './ui.js';
 import { heightAt, region, WORLD } from './terrain.js';
-import { DRAGON_SPECIES } from './data/progression.js';
+import { DRAGON_SPECIES, CITY_BUILDINGS } from './data/progression.js';
 import { questXp } from './data/quests.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,19 +20,36 @@ const canvas = $('c');
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 // Qualità grafica: alta (PC), media (telefono), bassa (telefoni economici). Si cambia in Opzioni.
 let savedQ = null; try { savedQ = JSON.parse(localStorage.getItem('vaelmar-save-v1'))?.settings?.quality; } catch { /* nessun salvataggio */ }
-const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 1024, shadows: true, shadowRes: 2048, pr: 1.75 },
-  media: { k: 0.6, reflect: true, reflectRes: 512, shadows: true, shadowRes: 1024, pr: 1.5 },
-  bassa: { k: 0.4, reflect: false, reflectRes: 256, shadows: false, shadowRes: 512, pr: 1 } };
+// res = risoluzione interna del lato corto (sempre fra 720p e 1080p)
+const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 1024, shadows: true, shadowRes: 2048, res: 1080 },
+  media: { k: 0.6, reflect: true, reflectRes: 512, shadows: true, shadowRes: 1024, res: 900 },
+  bassa: { k: 0.4, reflect: false, reflectRes: 256, shadows: false, shadowRes: 512, res: 720 } };
 const qName = QUALITY[savedQ] ? savedQ : (isTouch ? 'media' : 'alta');
 const Q = QUALITY[qName];
 const quality = Q.k;
 if (isTouch) document.body.classList.add('touch');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
-// risoluzione interna minima 720p (lato corto), anche in qualità bassa
-const minPR = () => 720 / Math.max(1, Math.min(innerWidth, innerHeight));
-const applyPR = () => renderer.setPixelRatio(Math.max(minPR(), Math.min(devicePixelRatio, Q.pr)));
+// antialiasing sempre attivo: bordi puliti, niente sgranatura
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// Risoluzione interna: minimo 720p, massimo 1080p sul lato corto. Se il telefono non regge 50+ fps
+// scende a passi di 90 righe (mai sotto 720p) e risale quando c'è margine.
+const RES_MIN = 720, RES_MAX = 1080;
+let resNow = Q.res;
+const applyPR = () => {
+  resNow = Math.min(RES_MAX, Math.max(RES_MIN, resNow));
+  renderer.setPixelRatio(resNow / Math.max(1, Math.min(innerWidth, innerHeight)));
+  renderer.setSize(innerWidth, innerHeight);
+};
 applyPR();
+const perf = { t: 0, n: 0, cool: 3 };
+function adaptRes(dt) {
+  perf.t += dt; perf.n++; perf.cool -= dt;
+  if (perf.t < 2) return;
+  const avg = perf.t / perf.n; perf.t = 0; perf.n = 0;
+  if (perf.cool > 0) return;
+  if (avg > 1 / 48 && resNow > RES_MIN) { resNow -= 90; applyPR(); perf.cool = 4; }
+  else if (avg < 1 / 58 && resNow < Q.res) { resNow += 90; applyPR(); perf.cool = 6; }
+}
 renderer.shadowMap.enabled = Q.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.setSize(innerWidth, innerHeight);
@@ -40,9 +58,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
-addEventListener('resize', () => { applyPR(); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { applyPR(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const game = { paused: true, running: false, qName };
+const game = { paused: true, running: false, qName, res: () => Math.round(resNow) };
 window.__game = game; // utile per i test automatici
 
 function boot() {
@@ -61,7 +79,9 @@ function boot() {
   const chase = new ChaseCamera(camera);
   const particles = new Particles(scene);
   const city = new City(scene); city.build(gs.s.city);
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city });
+  for (const b of CITY_BUILDINGS) world.colliders.push({ x: b.pos[0], z: b.pos[2], r: b.id === 'sala' ? 17 : b.id === 'torre' ? 8 : 12 });
+  const ground = new Ground(scene, world.colliders);
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -97,11 +117,12 @@ function boot() {
     if (!gs.s.completed.length && gs.s.active === 'm1.1') ui.toast('Atto I — Ali nella Tempesta', 'Brace ti ha accettato. Segui gli anelli di luce attorno al faro.', 'quest');
   };
   $('play').onclick = startGame;
+  updateMountButton();
   // Hook per l'app Android: tasto Indietro e passaggio in background
   game.onBack = () => { if (!game.running) return; if (ui.isOpen) ui.close(); else ui.open('diario'); };
-  game.onAppPause = () => { gs.s.pos = flight.pos.toArray(); gs.save(); audio.ctx?.suspend(); if (game.running && !ui.isOpen) ui.open('diario'); };
+  game.onAppPause = () => { gs.s.pos = savePos(); gs.save(); audio.ctx?.suspend(); if (game.running && !ui.isOpen) ui.open('diario'); };
   $('newgame').onclick = () => { if (gs.s.completed.length === 0 || confirm('Cancellare il salvataggio e ricominciare?')) { gs.reset(); location.reload(); } };
-  setInterval(() => { if (game.running) { gs.s.pos = flight.pos.toArray(); gs.save(); } }, 5000);
+  setInterval(() => { if (game.running) { gs.s.pos = savePos(); gs.save(); } }, 5000);
   requestAnimationFrame(loop);
 }
 
@@ -123,6 +144,29 @@ function onEgg(i) {
   const m = gs.addMaterials({ cristalli: 6 });
   ui.toast(`Uovo perduto trovato (${gs.s.eggs.length}/${game.world.eggs.length})`, `+${m.cristalli} cristalli`, 'done');
   gs.addXp(Math.round(questXp(4, gs.s.level)), 'Uovo'); gs.save();
+}
+
+// ---------- Scendere e salire dal drago ----------
+// a piedi si salva la posizione del drago un po' più in alto: al riavvio si riparte in volo
+function savePos() { const g = game.ground; return g.walking ? [g.petPos.x, g.petPos.y + 30, g.petPos.z] : game.flight.pos.toArray(); }
+function toggleMount() {
+  const { ground, flight, ui, audio, chase } = game;
+  if (ground.phase === 'fly') {
+    const why = ground.landBlock(flight);
+    if (why) { ui.toast('Non puoi atterrare qui', why, 'fail'); return; }
+    ground.startLanding(flight); audio.flap(1);
+  } else if (ground.phase === 'walk') {
+    if (ground.tryMount()) { ground.mount(flight); onMounted(); chase.init = false; }
+    else ui.toast('Chiami il tuo drago', 'Arriva da te: quando è vicino sali in sella.', 'quest');
+  }
+  updateMountButton();
+}
+function onMounted() { game.audio.flap(1.2); game.chase.init = false; updateMountButton(); }
+function updateMountButton() {
+  const b = $('btn-mount'); if (!b) return;
+  b.textContent = game.ground.phase === 'fly' ? 'SCENDI' : 'SALI';
+  document.body.classList.toggle('onfoot', game.ground.phase !== 'fly');
+  const run = $('btn-boost'); if (run) run.textContent = game.ground.phase === 'fly' ? 'SCATTO' : 'CORRI';
 }
 
 // ---------- Combattimento ----------
@@ -165,7 +209,7 @@ function updateCombat(dt, t) {
     if (!tg.alive) continue;
     const d = tg.pos.distanceTo(flight.pos);
     tg.cd = (tg.cd ?? Math.random() * 2) - dt;
-    if (d < 480 && tg.cd <= 0) {
+    if (d < 480 && tg.cd <= 0 && game.ground.phase === 'fly') {
       tg.cd = tg.group === 'towers' ? 2.2 : 3.2;
       const lead = flight.pos.clone().addScaledVector(flight.forward, flight.speed * (d / 230));
       bolts.push({ pos: tg.pos.clone().add(new THREE.Vector3(0, 4, 0)), vel: lead.sub(tg.pos).normalize().multiplyScalar(230), life: 3 });
@@ -206,18 +250,26 @@ let last = performance.now(), t = 0, prevSin = 0, splashCd = 0, lastRegion = '',
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const { world, input, flight, dragon, chase, particles, gs, qs, ui, audio } = game;
+  if (game.running && !game.paused) adaptRes(dt);
+  const { world, input, flight, dragon, chase, particles, gs, qs, ui, audio, ground } = game;
   if (!world) return;
   if (!game.paused) {
     t += dt; gs.s.stats.playTime += dt;
-    const a = input.axes(dt);
     const stats = gs.dragonStats;
     const before = flight.pos.clone();
-    flight.update(dt, a, stats);
+    // Scendere / salire dal drago (G o pulsante)
+    if (input.wasPressed('KeyG')) toggleMount();
+    let a = { pitch: 0, yaw: 0, boost: false, fire: false, up: false, brake: false };
+    if (ground.phase === 'fly') { a = input.axes(dt); flight.update(dt, a, stats); }
+    else if (ground.phase === 'landing') { input.axes(dt); ground.updateLanding(dt, flight); if (ground.walking) updateMountButton(); }
+    else {
+      ground.update(dt, input.move(), flight);
+      if (ground.calling && ground.petPos.distanceTo(ground.pos) <= 7) { ground.mount(flight); onMounted(); }
+    }
     gs.s.stats.distance += before.distanceTo(flight.pos);
     gs.addDragonXp(before.distanceTo(flight.pos) * 0.006);
-    if (input.wasPressed('KeyQ')) flight.barrelRoll(1) && audio.flap(0.8);
-    if (input.wasPressed('KeyE')) flight.barrelRoll(-1) && audio.flap(0.8);
+    if (ground.phase === 'fly' && input.wasPressed('KeyQ')) flight.barrelRoll(1) && audio.flap(0.8);
+    if (ground.phase === 'fly' && input.wasPressed('KeyE')) flight.barrelRoll(-1) && audio.flap(0.8);
     fireCd -= dt;
     if (a.fire && fireCd <= 0) { breathe(); fireCd = 0.24; }
 
@@ -257,13 +309,18 @@ function loop(now) {
     updateCombat(dt, t);
     qs.update(dt, flight.pos);
   }
-  flight.applyTo(dragon.group);
-  dragon.update(dt, { flap: flight.flap, dive: flight.dive, speed: flight.speed, turn: flight.turn, pitch: flight.pitchIn });
+  const onFoot = game.ground.walking;
+  dragon.group.visible = !onFoot;
+  if (!onFoot) {
+    flight.applyTo(dragon.group);
+    dragon.update(dt, { flap: flight.flap, dive: flight.dive, speed: flight.speed, turn: flight.turn, pitch: flight.pitchIn });
+  }
   const sn = Math.sin(dragon.phase);
   if (!game.paused && prevSin > 0 && sn <= 0 && flight.flap > 0.35) audio.flap(flight.flap * 0.7);
   prevSin = sn;
-  const sf = chase.update(dt, flight);
-  audio.setWind(game.paused ? 0 : flight.speed, flight.pos.y);
+  let sf = 0;
+  if (onFoot) game.ground.updateCamera(dt, camera); else { sf = chase.update(dt, flight); if (game.ground.phase === 'fly') game.ground.cam.init = false; }
+  audio.setWind(game.paused || onFoot ? 0 : flight.speed, flight.pos.y);
   world.followSun(flight.pos);
   world.update(dt, camera, t);
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));

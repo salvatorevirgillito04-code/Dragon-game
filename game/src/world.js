@@ -17,11 +17,11 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   const texLoader = new THREE.TextureLoader();
   const loadTex = (name, repeat = true) => {
     const t = texLoader.load(ASSET_BASE + name);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opts.aniso || 4;
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opts.aniso || (opts.k >= 1 ? 8 : 4);
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   };
-  const world = { targets: [], eggs: [], updaters: [], islands: FLOATING_ISLANDS };
+  const world = { targets: [], eggs: [], updaters: [], islands: FLOATING_ISLANDS, colliders: [] };
   const rnd = mulberry32(99);
 
   // --- Luci e nebbia -----------------------------------------------------
@@ -178,7 +178,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   // sagome (impostor) di un abete vero fotografato da più lati: 3 piani incrociati, 4 varianti nell'atlante
   const treeTex = loadTex('trees.webp', false);
   const treeGeo = makeCrossQuads(3);
-  const treeMat = new THREE.MeshLambertMaterial({ map: treeTex, alphaTest: 0.42, side: THREE.DoubleSide });
+  const treeMat = new THREE.MeshLambertMaterial({ map: treeTex, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide });
   const treeDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: treeTex, alphaTest: 0.42, side: THREE.DoubleSide });
   for (const m of [treeMat, treeDepth]) m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -343,7 +343,9 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     const house = makeHouse(woodMat, thatch, 8 + vr() * 6, 6 + vr() * 4);
     house.position.set(x, h - 0.4, z); house.rotation.y = a + Math.PI / 2;
     scene.add(house);
-    swapIn(house, i % 3 === 0 ? 'house2' : 'house1', { width: i % 3 === 0 ? 26 + vr() * 6 : 15 + vr() * 5 });
+    const hw = i % 3 === 0 ? 26 + vr() * 6 : 15 + vr() * 5;
+    swapIn(house, i % 3 === 0 ? 'house2' : 'house1', { width: hw });
+    world.colliders.push({ x, z, r: hw * 0.42 });
   }
   // Faro
   const lh = new THREE.Group();
@@ -359,6 +361,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   scene.add(lh);
   swapIn(lh, 'lighthouse', { height: 56 });
   world.lighthouse = [lhX, lhY + 50, lhZ];
+  world.colliders.push({ x: lhX, z: lhZ, r: 9 });
 
   // --- Galeone dell'Ordine ------------------------------------------------
   const ship = makeGalleon();
