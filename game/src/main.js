@@ -11,6 +11,7 @@ import { QuestSystem } from './questsys.js';
 import { City } from './city.js';
 import { Ground } from './ground.js';
 import { Grass } from './grass.js';
+import { Villagers } from './npcs.js';
 import { modelCfg } from './models.js';
 import { UI } from './ui.js';
 import { heightAt, region, WORLD } from './terrain.js';
@@ -94,10 +95,11 @@ function boot() {
   const chase = new ChaseCamera(camera);
   const particles = new Particles(scene);
   const city = new City(scene); city.build(gs.s.city);
-  for (const b of CITY_BUILDINGS) world.colliders.push({ x: b.pos[0], z: b.pos[2], r: b.id === 'sala' ? 17 : b.id === 'torre' ? 8 : 12 });
+  for (const b of CITY_BUILDINGS) world.colliders.push({ x: b.pos[0], z: b.pos[2], r: { sala: 18, stalle: 15, fucina: 11, mercato: 12, torre: 8, porto: 14 }[b.id] });
   const ground = new Ground(scene, world.colliders);
   const grass = new Grass(scene, qName);
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass });
+  const villagers = new Villagers(scene, world.colliders, qName);
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -340,6 +342,7 @@ function loop(now) {
   world.followSun(flight.pos);
   world.update(dt, camera, t);
   game.grass.update(dt, flight.pos, t);
+  if (!game.paused) game.villagers.update(dt, flight.pos);
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (game.running) ui.update(dt, flight, sf, qs.objective());
   input.endFrame();

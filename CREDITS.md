@@ -29,4 +29,7 @@ poi alleggeriti per il telefono (texture 1024/512 px in JPEG). Prima della pubbl
 | `game/assets/models/lighthouse.glb` | faro |
 | `game/assets/models/egg.glb` | uovo di drago |
 | `game/assets/models/rider_walk.glb` | cavaliere in piedi, con scheletro e animazioni fermo/cammina/corre (rig e animazioni Tripo) |
+| `game/assets/models/npc_woman/smith/guard/merchant/boy/elder.glb` | 6 abitanti del villaggio con scheletro e animazioni ferma/cammina (rig e animazioni Tripo) |
+| `game/assets/models/b_sala/stalle/fucina/mercato/torre/porto.glb` | edifici della città di Corvaldo |
+| `game/assets/models/*_hd.glb` | stesse versioni di drago e cavaliere con texture di colore a 2048 px (qualità alta) |
 | `game/assets/models/dragon_walk.glb` | drago a terra con scheletro quadrupede e camminata (rig e animazione Tripo) |

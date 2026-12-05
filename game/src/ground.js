@@ -193,6 +193,9 @@ export class Ground {
   updateCamera(dt, camera) {
     const dist = 15, f = new THREE.Vector3(Math.sin(this.camYaw), 0, Math.cos(this.camYaw));
     const desired = this.pos.clone().addScaledVector(f, -dist * Math.cos(this.camPitch)).add(new THREE.Vector3(-Math.cos(this.camYaw) * 3, 0, Math.sin(this.camYaw) * 3)).add(new THREE.Vector3(0, 2.6 + dist * Math.sin(this.camPitch), 0));
+    // la telecamera non entra nel corpo del drago
+    const px = desired.x - this.petPos.x, pz = desired.z - this.petPos.z, pd = Math.hypot(px, pz);
+    if (pd < 11 && pd > 0.01) { desired.x = this.petPos.x + px / pd * 11; desired.z = this.petPos.z + pz / pd * 11; }
     const gh = Math.max(heightAt(desired.x, desired.z), WORLD.water) + 1.2;
     if (desired.y < gh) desired.y = gh;
     // guarda un po' verso il drago, così restano in campo entrambi
