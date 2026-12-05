@@ -1,0 +1,49 @@
+// Modelli 3D (generati con Tripo 3D, texture ridotte per il telefono) caricati da assets/models.
+// Ogni modello sostituisce la versione semplice quando ha finito di caricare: se un file manca, resta quella.
+import * as THREE from 'three';
+import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
+
+const loader = new GLTFLoader();
+const cache = new Map();
+
+export function loadModel(name) {
+  if (!cache.has(name)) {
+    cache.set(name, loader.loadAsync('./assets/models/' + name + '.glb').then((g) => {
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        const m = o.material;
+        // senza mappa d'ambiente il metallo risulta nero: lo teniamo basso
+        if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.15); m.roughness = Math.max(m.roughness, 0.6); }
+      });
+      return g.scene;
+    }).catch((e) => { console.warn('Modello non caricato:', name, e.message); return null; }));
+  }
+  return cache.get(name);
+}
+
+// Copia del modello scalata: `fit` = { height } oppure { width } (lato maggiore in pianta) oppure { length } (asse Z).
+// La base poggia su y=0 ed è centrata in X/Z. `rotY` ruota il modello prima di misurarlo.
+export function fitted(src, fit, rotY = 0) {
+  const inner = src.clone();
+  inner.rotation.y = rotY;
+  const holder = new THREE.Group(); holder.add(inner);
+  holder.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(holder), size = box.getSize(new THREE.Vector3());
+  const k = fit.height ? fit.height / size.y : fit.length ? fit.length / size.z : fit.width / Math.max(size.x, size.z);
+  const c = box.getCenter(new THREE.Vector3());
+  inner.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  inner.scale.setScalar(k);
+  return holder;
+}
+
+// Sostituisce i figli visibili di `group` con il modello (gli oggetti in `keep` restano).
+export function swapIn(group, name, fit, rotY = 0, keep = []) {
+  return loadModel(name).then((src) => {
+    if (!src) return null;
+    const m = fitted(src, fit, rotY);
+    for (const ch of [...group.children]) if (!keep.includes(ch)) group.remove(ch);
+    group.add(m);
+    return m;
+  });
+}

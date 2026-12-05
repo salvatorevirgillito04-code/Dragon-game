@@ -12,3 +12,19 @@ Texture e modelli da [Poly Haven](https://polyhaven.com), licenza **CC0** (pubbl
 | `game/assets/trees.webp` | fir_tree_01 (modello 1k) | sagome degli abeti, fotografate da più lati con `three.js` |
 
 Motore: [three.js](https://threejs.org) r187, licenza MIT (`game/vendor/`).
+
+## Modelli 3D generati con Tripo 3D
+
+Generati con [Tripo 3D](https://www.tripo3d.ai) dall'account del progetto, su descrizioni scritte per questo gioco (design originali),
+poi alleggeriti per il telefono (texture 1024/512 px in JPEG). Prima della pubblicazione verificare i termini d'uso commerciale del piano Tripo usato.
+
+| File | Contenuto |
+|---|---|
+| `game/assets/models/dragon.glb` | drago Ombravento (ala destra ricostruita a specchio nel codice: il modello aveva un'ala doppia) |
+| `game/assets/models/rider.glb` | cavaliere col mantello rosso |
+| `game/assets/models/galleon.glb` | galeone dalle vele rosse |
+| `game/assets/models/tower.glb` | torre della Catena con balestra |
+| `game/assets/models/castle.glb` | castello della Rocca Sospesa |
+| `game/assets/models/house1.glb`, `house2.glb` | case del villaggio di Corvaldo |
+| `game/assets/models/lighthouse.glb` | faro |
+| `game/assets/models/egg.glb` | uovo di drago |

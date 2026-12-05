@@ -1,6 +1,7 @@
 // Modello procedurale del drago (Ombravento "Brace") con cavaliere e mantello rosso.
 // Avanti = +Z, su = +Y. Animazioni: battito, planata, picchiata, coda, mantello.
 import * as THREE from 'three';
+import { loadModel, fitted } from './models.js';
 
 function wingShape(points) {
   const s = new THREE.Shape();
@@ -114,9 +115,89 @@ export class Dragon {
     this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     this.phase = 0;
     this.time = 0;
+    this.wingU = { uFlap: { value: 0 }, uTip: { value: 0 }, uFold: { value: 0 } };
+    this.useModels();
+  }
+
+  // Drago e cavaliere realistici (Tripo 3D). Le ali battono con uno shader: nessuno scheletro necessario.
+  async useModels() {
+    const [src, riderSrc] = await Promise.all([loadModel('dragon'), loadModel('rider')]);
+    if (!src) return;
+    const model = src.clone(true);
+    // Tripo ha generato due ali sovrapposte su un lato: le tolgo e rifletto l'ala buona; la testa va verso +Z
+    const pts = [];
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry = mirrorGoodWing(o.geometry, 0.09); o.geometry.rotateY(Math.PI);
+      const pa = o.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(pa, i));
+      o.material = o.material.clone();
+      this.bendWings(o.material);
+    });
+    const box = new THREE.Box3().setFromPoints(pts), span = box.max.x - box.min.x;
+    const k = 20 / span; // apertura alare 20 m, come il drago di prima
+    const core = pts.filter((v) => Math.abs(v.x) < span * 0.04);
+    const bodyY = core.reduce((a, v) => a + v.y, 0) / core.length;
+    const head = core.reduce((a, v) => (v.z > a.z ? v : a), core[0]);
+    const roots = pts.filter((v) => Math.abs(v.x) > span * 0.09 && Math.abs(v.x) < span * 0.13);
+    const rootZ = roots.reduce((a, v) => a + v.z, 0) / roots.length;
+    const seat = core.filter((v) => Math.abs(v.z - (rootZ + span * 0.06)) < span * 0.03).reduce((a, v) => Math.max(a, v.y), -1e9);
+    this.wingU.uShoulder = { value: span * 0.07 }; this.wingU.uPivotY = { value: bodyY };
+    model.scale.setScalar(k); model.position.set(0, -bodyY * k, 0);
+    // via il drago semplice (resta solo il cavaliere, che poi sostituisco)
+    for (const ch of [...this.root.children]) if (ch !== this.rider) this.root.remove(ch);
+    this.root.add(model);
+    // testa e bocca: il soffio parte dal muso del modello
+    this.head = new THREE.Group(); this.head.position.set(0, (head.y - bodyY) * k, head.z * k - 0.6); this.root.add(this.head);
+    this.mouth = new THREE.Vector3(0, -0.3, 0.8);
+    this.neckSegs = []; this.tail = []; this.wings = [];
+    if (riderSrc) {
+      const r = fitted(riderSrc, { height: 3.2 }, -Math.PI / 2);
+      for (const ch of [...this.rider.children]) if (ch !== this.cape) this.rider.remove(ch);
+      this.rider.remove(this.cape);
+      this.rider.position.set(0, (seat - bodyY) * k - 1.35, (rootZ + span * 0.06) * k);
+      this.rider.add(r);
+    }
+    model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.model = model;
+    if (this.species) this.tintModel(this.species);
+  }
+
+  // le altre specie colorano il modello (Ombravento resta col suo nero naturale)
+  tintModel(sp) {
+    const c = new THREE.Color(sp.color), m = Math.max(c.r, c.g, c.b, 0.001);
+    const tint = sp.id === 'ombravento' || m < 0.2 ? new THREE.Color(1, 1, 1) : c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), 0.15).multiplyScalar(2.2);
+    this.model.traverse((o) => { if (o.isMesh) o.material.color.copy(tint); });
+  }
+
+  bendWings(mat) {
+    const u = this.wingU;
+    mat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, u);
+      const fn = `uniform float uFlap, uTip, uFold, uShoulder, uPivotY;
+        vec3 wingBend(vec3 p, out float ang) {
+          float side = sign(p.x), t = abs(p.x) - uShoulder;
+          ang = 0.;
+          if (t <= 0.) return p;
+          float span = .5 - uShoulder;
+          t *= 1. - .45 * uFold;
+          ang = side * (uFlap * smoothstep(0., span * .12, t) + uTip * smoothstep(span * .35, span, t));
+          vec2 d = vec2(side * t, p.y - uPivotY);
+          d = vec2(d.x * cos(ang) - d.y * sin(ang), d.x * sin(ang) + d.y * cos(ang));
+          return vec3(side * uShoulder + d.x, uPivotY + d.y, p.z - uFold * t * .35);
+        }`;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\n' + fn)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          float wAng; wingBend(position, wAng);
+          objectNormal = vec3(objectNormal.x * cos(wAng) - objectNormal.y * sin(wAng), objectNormal.x * sin(wAng) + objectNormal.y * cos(wAng), objectNormal.z);`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = wingBend(transformed, wAng);');
+    };
   }
 
   setSpecies(sp) {
+    this.species = sp;
+    if (this.model) this.tintModel(sp);
     this.materials.skin.color.set(sp.color);
     this.materials.belly.color.set(sp.color).lerp(new THREE.Color(0x555566), 0.35);
     this.materials.accent.color.set(sp.accent); this.materials.accent.emissive.set(sp.accent);
@@ -130,6 +211,12 @@ export class Dragon {
     this.phase += dt * flapRate * (0.25 + s.flap * 0.75);
     const amp = 0.15 + s.flap * 0.85;
     const fold = s.dive; // 0 = ali aperte, 1 = ali chiuse in picchiata
+    {
+      const f = Math.sin(this.phase);
+      this.wingU.uFlap.value = (f * 0.75 * amp + 0.06) * (1 - fold * 0.5) + fold * 0.15;
+      this.wingU.uTip.value = Math.sin(this.phase - 0.7) * 0.35 * amp - fold * 0.1;
+      this.wingU.uFold.value = fold;
+    }
     for (const w of this.wings) {
       const f = Math.sin(this.phase);
       // la spalla dell'ala specchiata ruota col segno opposto; il gomito è già nello spazio specchiato
@@ -149,6 +236,7 @@ export class Dragon {
       this.tail[i].rotation.x = Math.sin(this.phase - i * 0.5) * 0.04 * amp + s.pitch * 0.04;
     }
     this.root.position.y = -Math.sin(this.phase) * 0.25 * amp;
+    if (this.model) return;
     // mantello al vento
     const p = this.cape.geometry.attributes.position, b = this.capeBase;
     const wind = Math.min(1, s.speed / 120);
@@ -160,4 +248,33 @@ export class Dragon {
     p.needsUpdate = true;
     this.cape.rotation.x = -0.6 - wind * 0.9;
   }
+}
+
+// Rimuove i triangoli dell'ala a +X e ci mette lo specchio di quelli a -X (oltre |x| > cut).
+function mirrorGoodWing(geo, cut) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  const names = Object.keys(g.attributes), out = {};
+  for (const n of names) out[n] = [];
+  const pos = g.attributes.position, tri = pos.count / 3;
+  const push = (t, mirror) => {
+    const order = mirror ? [0, 2, 1] : [0, 1, 2]; // lo specchio inverte il verso dei triangoli
+    for (const k of order) {
+      const i = t * 3 + k;
+      for (const n of names) {
+        const a = g.attributes[n], v = [];
+        for (let c = 0; c < a.itemSize; c++) v.push(a.array[i * a.itemSize + c]);
+        if (mirror && (n === 'position' || n === 'normal')) v[0] = -v[0];
+        out[n].push(...v);
+      }
+    }
+  };
+  for (let t = 0; t < tri; t++) {
+    const x0 = pos.getX(t * 3), x1 = pos.getX(t * 3 + 1), x2 = pos.getX(t * 3 + 2);
+    if (Math.min(x0, x1, x2) > cut) continue;                // ala difettosa: via
+    push(t, false);
+    if (Math.max(x0, x1, x2) < -cut) push(t, true);          // ala buona: anche riflessa
+  }
+  const res = new THREE.BufferGeometry();
+  for (const n of names) res.setAttribute(n, new THREE.Float32BufferAttribute(out[n], g.attributes[n].itemSize));
+  return res;
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { heightAt, riverX, WORLD } from './terrain.js';
 import { createNoise2D, mulberry32, smoothstep } from './noise.js';
 import { Reflector } from '../vendor/addons/Reflector.js';
+import { swapIn } from './models.js';
 import { FLOATING_ISLANDS, ISLAND_TOP, GALLEON, TOWERS, EGGS } from './data/layout.js';
 
 const ASSET_BASE = './assets/';
@@ -255,7 +256,10 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
       const H = 21 * (0.6 + isr() * 0.5);
       islandTrees.push({ x: isl.x + Math.cos(a) * rr, y: isl.y + ISLAND_TOP - 2.6, z: isl.z + Math.sin(a) * rr, H, W: H * 0.48, v: Math.floor(isr() * 4), r: isr() * 6.28 });
     }
-    if (isl.castle) addCastle(g, stoneMat, roofMat);
+    if (isl.castle) {
+      const cg = new THREE.Group(); addCastle(cg, stoneMat, roofMat); g.add(cg);
+      swapIn(cg, 'castle', { width: 165 }, 0.3);
+    }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(g);
   }  {
@@ -337,8 +341,9 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     const h = heightAt(x, z);
     if (h < 6) continue;
     const house = makeHouse(woodMat, thatch, 8 + vr() * 6, 6 + vr() * 4);
-    house.position.set(x, h, z); house.rotation.y = a + Math.PI / 2;
+    house.position.set(x, h - 0.4, z); house.rotation.y = a + Math.PI / 2;
     scene.add(house);
+    swapIn(house, i % 3 === 0 ? 'house2' : 'house1', { width: i % 3 === 0 ? 26 + vr() * 6 : 15 + vr() * 5 });
   }
   // Faro
   const lh = new THREE.Group();
@@ -352,6 +357,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   lamp.position.y = 50;
   lh.add(tower, band, lamp); lh.position.set(lhX, lhY, lhZ);
   scene.add(lh);
+  swapIn(lh, 'lighthouse', { height: 56 });
   world.lighthouse = [lhX, lhY + 50, lhZ];
 
   // --- Galeone dell'Ordine ------------------------------------------------
@@ -363,6 +369,8 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     const wp = new THREE.Vector3(); b.getWorldPosition(wp);
     world.targets.push({ group: 'galleon', mesh: b, pos: wp, radius: 9, hp: 30, maxHp: 30, alive: true });
   }
+  // scafo, alberi e vele dal modello; le baliste (bersagli) restano quelle del gioco
+  swapIn(ship, 'galleon', { length: 84 }, Math.PI / 2, ship.userData.ballistae).then((m) => { if (m) m.position.y = -6; });
   world.updaters.push((dt, cam, t) => { ship.position.y = Math.sin(t * 0.8) * 0.6; ship.rotation.z = Math.sin(t * 0.6) * 0.03; });
   world.ship = ship;
 
@@ -378,15 +386,18 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     tw.add(body, plat, flag, pole);
     tw.position.set(x, y, z);
     scene.add(tw);
+    swapIn(tw, 'tower', { height: 62 });
     world.targets.push({ group: 'towers', mesh: tw, pos: new THREE.Vector3(x, y + 30, z), radius: 16, hp: 60, maxHp: 60, alive: true });
   }
 
   // --- Uova perdute --------------------------------------------------------
+  const HIDDEN = new THREE.MeshBasicMaterial({ visible: false });
   const eggMat = new THREE.MeshStandardMaterial({ color: 0xffd38a, emissive: 0xff8a2a, emissiveIntensity: 0.6, roughness: 0.4 });
   for (const [x, y, z] of EGGS) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(2.2, 14, 10), eggMat);
     e.scale.set(1, 1.35, 1); e.position.set(x, y + 2, z);
     scene.add(e);
+    swapIn(e, 'egg', { height: 6.5 }).then((m) => { if (m) { e.scale.set(1, 1, 1); e.material = HIDDEN; m.position.y = -2.6; } });
     world.eggs.push(e);
   }
 

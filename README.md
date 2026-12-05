@@ -29,7 +29,9 @@ I file del gioco sono serviti dalla WebView all'indirizzo interno `https://appas
 ## Grafica
 
 Terreno con texture fotografiche (erba, roccia sui pendii, neve, sabbia, ghiaia del fiume) e abeti ricavati da un modello 3D vero,
-fotografato da più lati e disegnato come sagome incrociate (leggere per il telefono). Fonti e licenze in [CREDITS.md](CREDITS.md).
+fotografato da più lati e disegnato come sagome incrociate (leggere per il telefono).
+Drago, cavaliere, galeone, torri, castello, case, faro e uova sono modelli 3D generati con Tripo 3D (`game/assets/models`);
+se un file manca il gioco usa la versione semplice. Le ali del drago battono tramite shader, senza scheletro. Fonti e licenze in [CREDITS.md](CREDITS.md).
 
 ## Comandi
 
