@@ -5,11 +5,21 @@ import { createNoise2D, mulberry32, smoothstep } from './noise.js';
 import { Reflector } from '../vendor/addons/Reflector.js';
 import { FLOATING_ISLANDS, ISLAND_TOP, GALLEON, TOWERS, EGGS } from './data/layout.js';
 
+const ASSET_BASE = './assets/';
+
 export const SUN_DIR = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 const SKY_TOP = new THREE.Color(0x2f6fc4);
 const SKY_HORIZON = new THREE.Color(0xbcd6ec);
 
 export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRes: 1024, shadows: true }) {
+  // texture fotografiche (Poly Haven, CC0) caricate dalla cartella assets
+  const texLoader = new THREE.TextureLoader();
+  const loadTex = (name, repeat = true) => {
+    const t = texLoader.load(ASSET_BASE + name);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = opts.aniso || 4;
+    if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
   const world = { targets: [], eggs: [], updaters: [], islands: FLOATING_ISLANDS };
   const rnd = mulberry32(99);
 
@@ -54,6 +64,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   tg.computeVertexNormals();
   const nrm = tg.attributes.normal;
   const cols = new Float32Array(pos.count * 3);
+  const splat = new Float32Array(pos.count * 3); // sabbia, ghiaia, neve
   const cn = createNoise2D(5);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
@@ -62,7 +73,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     const dv = Math.hypot(x - WORLD.volcano.x, z - WORLD.volcano.z);
     const dr = Math.abs(x - riverX(z));
     const big = cn(x * 0.0011 + 40, z * 0.0011) * 0.5 + 0.5; // macchie di prato, brughiera, bosco
-    if (y < 2.5) c.setRGB(0.72, 0.67, 0.5);
+    if (y < 2.5) { c.setRGB(0.72, 0.67, 0.5); splat[i * 3] = 1; }
     else {
       c.setRGB(0.24 + v * 0.07, 0.40 + v * 0.09, 0.16);
       c.lerp(new THREE.Color(0.47, 0.5, 0.24), smoothstep(0.62, 0.85, big) * 0.7);   // prati dorati
@@ -70,22 +81,21 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
       if (x > 300 && z > -1800) c.lerp(new THREE.Color(0.42, 0.36, 0.26), smoothstep(0.5, 0.8, big) * 0.45); // brughiere
     }
     if (x < 300 && y > 3) c.lerp(new THREE.Color(0.17, 0.3, 0.14), 0.5); // Selvafonda più scura
-    if (z > WORLD.riverStart && dr < 75 && y > -8 && y < 20) c.setRGB(0.55 + v * 0.08, 0.53 + v * 0.06, 0.47); // ghiaia
+    if (z > WORLD.riverStart && dr < 75 && y > -8 && y < 20) { c.setRGB(0.55 + v * 0.08, 0.53 + v * 0.06, 0.47); splat[i * 3 + 1] = 1; } // ghiaia
     if (ny < 0.78) c.lerp(new THREE.Color(0.43, 0.41, 0.39), smoothstep(0.78, 0.6, ny));
-    if (y > 330 + v * 90 && ny > 0.55) c.setRGB(0.93, 0.95, 0.98);
+    if (y > 330 + v * 90 && ny > 0.55) { c.setRGB(0.93, 0.95, 0.98); splat[i * 3 + 2] = 1; }
     if (dv < WORLD.volcano.r) {
       const t = smoothstep(WORLD.volcano.r, WORLD.volcano.r * 0.7, dv);
       c.lerp(new THREE.Color(0.16, 0.14, 0.13), t);
       if (dv < 200 && y > 300) c.setRGB(0.55, 0.18, 0.06);
     }
-    if (y < -3) c.setRGB(0.32, 0.34, 0.3);
+    if (y < -3) { c.setRGB(0.32, 0.34, 0.3); splat[i * 3] = 1; splat[i * 3 + 1] = 0; }
     cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
   }
   tg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  const detail = makeDetailTexture();
-  detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.repeat.set(380, 380);
-  detail.anisotropy = 4;
-  const terrain = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ vertexColors: true, map: detail }));
+  tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
+  const terrainMat = makeTerrainMaterial(loadTex);
+  const terrain = new THREE.Mesh(tg, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
 
@@ -148,7 +158,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   // --- Rocce lungo il fiume (come il greto del secondo video) -----------
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const nRocks = Math.round(900 * quality);
-  const rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ color: 0x8a8378, flatShading: true }), nRocks);
+  const rocks = new THREE.InstancedMesh(rockGeo, new THREE.MeshLambertMaterial({ color: 0xc8c0b8, map: loadTex('t_rock.jpg'), flatShading: true }), nRocks);
   const rm = new THREE.Matrix4(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), rp = new THREE.Vector3();
   for (let i = 0; i < nRocks; i++) {
     const z = WORLD.riverStart + rnd() * (WORLD.riverEnd - WORLD.riverStart - 400);
@@ -163,14 +173,23 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   scene.add(rocks);
 
   // --- Alberi (instanced) ------------------------------------------------
-  const treeCount = Math.round(13000 * quality);
-  const foliageGeo = mergeCones([[3.4, 8, 6.5], [2.7, 7, 10], [1.9, 6, 13.5], [1.0, 4, 16.5]]);
-  const foliage2 = new THREE.ConeGeometry(0.6, 3, 5).translate(0, 18.5, 0);
-  const trunkGeo = new THREE.CylinderGeometry(0.5, 0.7, 5, 5).translate(0, 2.5, 0);
-  const folMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const fol = new THREE.InstancedMesh(foliageGeo, folMat, treeCount);
-  const fol2 = new THREE.InstancedMesh(foliage2, folMat, treeCount);
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x4a3626 }), treeCount);
+  const treeCount = Math.round(16000 * quality);
+  // sagome (impostor) di un abete vero fotografato da più lati: 3 piani incrociati, 4 varianti nell'atlante
+  const treeTex = loadTex('trees.webp', false);
+  const treeGeo = makeCrossQuads(3);
+  const treeMat = new THREE.MeshLambertMaterial({ map: treeTex, alphaTest: 0.42, side: THREE.DoubleSide });
+  const treeDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: treeTex, alphaTest: 0.42, side: THREE.DoubleSide });
+  for (const m of [treeMat, treeDepth]) m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aVar;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x = (vMapUv.x + aVar) * .25;');
+    // entrambe le facce prendono la luce dall'alto (niente sagome nere dal retro)
+    if (m === treeMat) sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);');
+  };
+  const trees = new THREE.InstancedMesh(treeGeo, treeMat, treeCount);
+  trees.customDepthMaterial = treeDepth;
+  const aVar = new Float32Array(treeCount);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
   const tn = createNoise2D(21);
   let placed = 0, tries = 0;
@@ -180,30 +199,37 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     const h = heightAt(x, z);
     if (h < 5 || h > 360) continue;
     const nearRiver = z > WORLD.riverStart && Math.abs(x - riverX(z)) < 500 ? 0.35 : 0;
-    const dens = tn(x * 0.0012, z * 0.0012) * 0.5 + 0.5 + (x < 300 ? 0.35 : -0.1) + nearRiver;
+    const dens = tn(x * 0.0012, z * 0.0012) * 0.6 + 0.45 + (x < 300 ? 0.4 : -0.15) + nearRiver;
     if (rnd() > dens) continue;
     if (Math.hypot(x - WORLD.village.x, z - WORLD.village.z) < 330) continue;
     if (Math.hypot(x - WORLD.volcano.x, z - WORLD.volcano.z) < 750) continue;
     if (z > WORLD.riverStart && Math.abs(x - riverX(z)) < 60) continue;
     const e = 5, slope = Math.abs(heightAt(x + e, z) - h) + Math.abs(heightAt(x, z + e) - h);
     if (slope > 5) continue;
-    const s = 0.8 + rnd() * 1.1;
+    const v = Math.floor(rnd() * 4), short = v === 1 || v === 2 ? 0.76 : 1;
+    const s = (0.85 + rnd() * 0.9) * short, H = 21 * s, W = H * (0.58 + rnd() * 0.16);
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
-    m4.compose(p3.set(x, h - 0.5, z), q, sc.set(s, s * (0.9 + rnd() * 0.4), s));
-    fol.setMatrixAt(placed, m4); fol2.setMatrixAt(placed, m4); trunks.setMatrixAt(placed, m4);
+    m4.compose(p3.set(x, h - 0.6, z), q, sc.set(W, H, W));
+    trees.setMatrixAt(placed, m4); aVar[placed] = v;
     const autumn = x < 300 && rnd() < 0.12; // larici dorati come nel bosco di Selvafonda
-    c.setRGB(autumn ? 0.78 : 0.1 + rnd() * 0.06, autumn ? 0.58 : 0.24 + rnd() * 0.1, autumn ? 0.16 : 0.1 + rnd() * 0.04);
-    fol.setColorAt(placed, c); fol2.setColorAt(placed, c);
+    if (autumn) c.setRGB(2.6, 1.7, 0.55); else { const k = 1.15 + rnd() * 0.4; c.setRGB(k * (0.9 + rnd() * 0.15), k, k * (0.85 + rnd() * 0.2)); }
+    trees.setColorAt(placed, c);
     placed++;
   }
-  for (const im of [fol, fol2, trunks]) { im.castShadow = true; im.receiveShadow = true; im.count = placed; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; scene.add(im); }
+  treeGeo.setAttribute('aVar', new THREE.InstancedBufferAttribute(aVar, 1));
+  trees.castShadow = true; trees.receiveShadow = false; trees.count = placed;
+  trees.instanceMatrix.needsUpdate = true; trees.instanceColor.needsUpdate = true;
+  scene.add(trees);
   world.treeCount = placed;
 
   // --- Isole volanti -----------------------------------------------------
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x6d655c, flatShading: true });
-  const grassMat = new THREE.MeshLambertMaterial({ color: 0x4e7a32, flatShading: true });
+  const rockTex = loadTex('t_rock.jpg'); rockTex.repeat.set(5, 3);
+  const grassTex = loadTex('t_grass.jpg'); grassTex.repeat.set(6, 6);
+  const rockMat = new THREE.MeshLambertMaterial({ color: 0xb8aea4, map: rockTex, flatShading: true });
+  const grassMat = new THREE.MeshLambertMaterial({ color: 0xd8f0b0, map: grassTex });
   const stoneMat = new THREE.MeshLambertMaterial({ color: 0xbfb8aa, flatShading: true });
   const roofMat = new THREE.MeshLambertMaterial({ color: 0x3a4a6a, flatShading: true });
+  const islandTrees = [];
   for (const isl of FLOATING_ISLANDS) {
     const g = new THREE.Group();
     g.position.set(isl.x, isl.y, isl.z);
@@ -226,15 +252,23 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
     for (let i = 0; i < nT; i++) {
       const a = isr() * 6.28, rr = isr() * isl.r * 0.8;
       if (isl.castle && rr < isl.r * 0.55) continue;
-      const t = new THREE.Mesh(foliageGeo, new THREE.MeshLambertMaterial({ color: 0x2c5a26 }));
-      t.position.set(Math.cos(a) * rr, ISLAND_TOP - 3, Math.sin(a) * rr);
-      t.scale.setScalar(0.7 + isr() * 0.6);
-      g.add(t);
+      const H = 21 * (0.6 + isr() * 0.5);
+      islandTrees.push({ x: isl.x + Math.cos(a) * rr, y: isl.y + ISLAND_TOP - 2.6, z: isl.z + Math.sin(a) * rr, H, W: H * 0.48, v: Math.floor(isr() * 4), r: isr() * 6.28 });
     }
     if (isl.castle) addCastle(g, stoneMat, roofMat);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(g);
+  }  {
+    const n = islandTrees.length, g2 = treeGeo.clone(), av = new Float32Array(n);
+    const it = new THREE.InstancedMesh(g2, treeMat, n); it.customDepthMaterial = treeDepth;
+    islandTrees.forEach((t, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.r);
+      m4.compose(p3.set(t.x, t.y, t.z), q, sc.set(t.W, t.H, t.W)); it.setMatrixAt(i, m4); av[i] = t.v;
+    });
+    g2.setAttribute('aVar', new THREE.InstancedBufferAttribute(av, 1));
+    it.castShadow = true; scene.add(it);
   }
+
 
   // --- Nuvole (billboard instanziati) -------------------------------------
   const cloudTex = makePuffTexture();
@@ -415,39 +449,7 @@ function makeGalleon() {
   return g;
 }
 
-function mergeCones(list) {
-  // più coni sovrapposti in un'unica geometria: abete a palchi
-  const geos = list.map(([r, h, y]) => new THREE.ConeGeometry(r, h, 7, 1).translate(0, y, 0).toNonIndexed());
-  const n = geos.reduce((a, g) => a + g.attributes.position.count, 0);
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-  let o = 0;
-  for (const g of geos) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return out;
-}
 
-function makeDetailTexture() {
-  // rumore a valori ripetibile senza giunture (griglie periodiche), ciuffi d'erba e terra
-  const s = 256, cv = document.createElement('canvas'); cv.width = cv.height = s;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s), r = mulberry32(31);
-  const octaves = [4, 8, 16, 32, 64].map((g) => ({ g, v: Array.from({ length: g * g }, () => r()) }));
-  const sm = (t) => t * t * (3 - 2 * t);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    let v = 0, amp = 0.5, norm = 0;
-    for (const o of octaves) {
-      const fx = (x / s) * o.g, fy = (y / s) * o.g, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = sm(fx - x0), ty = sm(fy - y0);
-      const at = (i, j) => o.v[((j % o.g) * o.g) + (i % o.g)];
-      const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx, b2 = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
-      v += amp * (a + (b2 - a) * ty); norm += amp; amp *= 0.6;
-    }
-    v /= norm;
-    const g = Math.round(200 + v * 70 + (r() - 0.5) * 26);
-    const i = (y * s + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, g)); img.data[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 
 function makePuffTexture() {
   const s = 128, cv = document.createElement('canvas'); cv.width = cv.height = s;
@@ -479,4 +481,59 @@ function makeCloudSeaTexture() {
   }
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Terreno con texture fotografiche: erba (dettaglio sulla tinta del bioma), sabbia, ghiaia,
+// roccia triplanare sui pendii, neve. Il colore dei vertici resta la tinta delle regioni.
+function makeTerrainMaterial(loadTex) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const u = {
+    tGrass: { value: loadTex('t_grass.jpg') }, tRock: { value: loadTex('t_rock.jpg') },
+    tSnow: { value: loadTex('t_snow.jpg') }, tSand: { value: loadTex('t_sand.jpg') }, tGravel: { value: loadTex('t_gravel.jpg') },
+  };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 splat; varying vec3 vSplat; varying vec3 vTW; varying vec3 vTN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat; vTW = (modelMatrix * vec4(transformed, 1.)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D tGrass, tRock, tSnow, tSand, tGravel; varying vec3 vSplat; varying vec3 vTW; varying vec3 vTN;
+vec3 tx2(sampler2D t, vec2 p){ return mix(texture2D(t, p).rgb, texture2D(t, p * .27 + .31).rgb, .45); }
+float lumi(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }`)
+      .replace('#include <color_fragment>', `
+  vec3 tint = vColor.rgb;
+  vec2 p = vTW.xz / 22.;
+  vec3 n = normalize(vTN);
+  float gl = lumi(tx2(tGrass, p)) / .075;
+  vec3 col = tint * (.72 * pow(gl, 1.25));
+  col = mix(col, tx2(tSand, p * .8) * tint / vec3(.228, .174, .11), vSplat.x);
+  col = mix(col, tx2(tGravel, p * 1.4) * tint / vec3(.197, .156, .11), vSplat.y);
+  vec3 bw = pow(abs(n), vec3(4.)); bw /= bw.x + bw.y + bw.z;
+  vec3 rk = texture2D(tRock, vTW.zy / 45.).rgb * bw.x + texture2D(tRock, vTW.xz / 45.).rgb * bw.y + texture2D(tRock, vTW.xy / 45.).rgb * bw.z;
+  rk *= mix(vec3(1.), tint / vec3(.43, .41, .39), .75);
+  float wr = smoothstep(.84, .64, n.y) * (1. - vSplat.z * .7);
+  col = mix(col, rk, wr);
+  col = mix(col, tx2(tSnow, p * .6) * tint / vec3(.379, .378, .39), vSplat.z * smoothstep(.5, .7, n.y));
+  diffuseColor.rgb *= col;`);
+  };
+  return mat;
+}
+
+// n piani verticali incrociati, base a y=0, altezza 1, larghezza 1; normali verso l'alto per una luce uniforme
+function makeCrossQuads(n) {
+  const pos = [], uv = [], nor = [], idx = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, o = i * 4;
+    pos.push(-cx, 0, -cz, cx, 0, cz, cx, 1, cz, -cx, 1, -cz);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let k = 0; k < 4; k++) nor.push(0, 1, 0);
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
 }

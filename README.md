@@ -23,7 +23,13 @@ ANDROID_JAR=/percorso/android-34/android.jar BUILD_TOOLS=/percorso/build-tools/3
 # uscita: android/build/vaelmar.apk
 ```
 
-L'app è una WebView a schermo intero, in orizzontale, che contiene il gioco (nessuna connessione necessaria). Il tasto Indietro apre il menu. Qualità grafica regolabile in Opzioni (alta/media/bassa).
+L'app è una WebView a schermo intero, in orizzontale, che contiene il gioco (nessuna connessione necessaria). Il tasto Indietro apre il menu. Qualità grafica regolabile in Opzioni (alta/media/bassa); in tutte la risoluzione interna è almeno 720p sul lato corto.
+I file del gioco sono serviti dalla WebView all'indirizzo interno `https://appassets.androidplatform.net/www/` (così le texture funzionano in WebGL).
+
+## Grafica
+
+Terreno con texture fotografiche (erba, roccia sui pendii, neve, sabbia, ghiaia del fiume) e abeti ricavati da un modello 3D vero,
+fotografato da più lati e disegnato come sagome incrociate (leggere per il telefono). Fonti e licenze in [CREDITS.md](CREDITS.md).
 
 ## Comandi
 

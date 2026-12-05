@@ -28,16 +28,19 @@ const quality = Q.k;
 if (isTouch) document.body.classList.add('touch');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+// risoluzione interna minima 720p (lato corto), anche in qualità bassa
+const minPR = () => 720 / Math.max(1, Math.min(innerWidth, innerHeight));
+const applyPR = () => renderer.setPixelRatio(Math.max(minPR(), Math.min(devicePixelRatio, Q.pr)));
+applyPR();
 renderer.shadowMap.enabled = Q.shadows;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { applyPR(); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 const game = { paused: true, running: false, qName };
 window.__game = game; // utile per i test automatici

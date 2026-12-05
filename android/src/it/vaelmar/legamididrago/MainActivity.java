@@ -11,7 +11,9 @@ import android.webkit.WebView;
 
 /** Contenitore Android del gioco: una WebView a schermo intero che carica il gioco dagli asset. */
 public class MainActivity extends Activity {
+    static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+
 
     @Override
     protected void onCreate(Bundle state) {
@@ -23,11 +25,13 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);            // salvataggi (localStorage)
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         web.setWebChromeClient(new WebChromeClient());
+        // gli asset sono serviti da un'origine https finta: le texture non risultano "di altra origine" per WebGL
+        web.setWebViewClient(new AssetClient(getAssets(), HOST));
         web.setBackgroundColor(0xFF000000);
         setContentView(web);
-        web.loadUrl("file:///android_asset/www/index.html");
+        web.loadUrl("https://" + HOST + "/www/index.html");
         nascondiBarre();
     }
 

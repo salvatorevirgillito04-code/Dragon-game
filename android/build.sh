@@ -7,10 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd .. && pwd)
 : "${ANDROID_JAR:?imposta ANDROID_JAR}" "${BUILD_TOOLS:?imposta BUILD_TOOLS}"
-VERSION_NAME=${VERSION_NAME:-0.2.0}; VERSION_CODE=${VERSION_CODE:-2}
+VERSION_NAME=${VERSION_NAME:-0.3.0}; VERSION_CODE=${VERSION_CODE:-3}
 B=build; rm -rf "$B"; mkdir -p "$B/assets/www" "$B/classes" "$B/dex"
 
-echo "1/6 Impacchetto il gioco (un solo file JS, funziona da file:// nella WebView)"
+echo "1/6 Impacchetto il gioco (un solo file JS; la WebView lo serve da https://appassets.androidplatform.net)"
 npx --yes esbuild@0.24.0 "$ROOT/game/src/main.js" --bundle --format=iife --minify --target=es2020 \
   --alias:three="$ROOT/game/vendor/three.module.js" --outfile="$B/assets/www/game.js" --log-level=warning
 python3 - "$ROOT/game/index.html" "$B/assets/www/index.html" <<'PY'
@@ -20,6 +20,8 @@ s = re.sub(r'<script type="importmap">.*?</script>\n?', '', s, flags=re.S)
 s = s.replace('<script type="module" src="./src/main.js"></script>', '<script src="game.js"></script>')
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
+
+cp -r "$ROOT/game/assets" "$B/assets/www/assets"
 
 echo "2/6 Risorse"
 "$BUILD_TOOLS/aapt2" compile --dir res -o "$B/res.zip"
