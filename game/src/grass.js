@@ -8,7 +8,7 @@ import { mulberry32 } from './noise.js';
 const CELL = 10;
 
 function tuftGeometry() {
-  // 6 fili curvi a 3 segmenti, colore dal verde scuro alla base al chiaro in punta
+  // 6 fili curvi a 2 segmenti (24 triangoli per ciuffo), colore dal verde scuro alla base al chiaro in punta
   const pos = [], col = [], idx = [];
   const r = mulberry32(5);
   const base = new THREE.Color(0.05, 0.11, 0.04), tip = new THREE.Color(0.22, 0.34, 0.13);
@@ -17,14 +17,14 @@ function tuftGeometry() {
     const ox = (r() - 0.5) * 0.5, oz = (r() - 0.5) * 0.5;
     const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx;
     const start = pos.length / 3;
-    for (let s = 0; s <= 3; s++) {
-      const t = s / 3, ww = w * (1 - t * 0.85), bend = lean * t * t;
+    for (let s = 0; s <= 2; s++) {
+      const t = s / 2, ww = w * (1 - t * 0.85), bend = lean * t * t;
       for (const side of [-1, 1]) {
         pos.push(ox + px * ww * side + dx * bend, h * t, oz + pz * ww * side + dz * bend);
         const c = base.clone().lerp(tip, t); col.push(c.r, c.g, c.b);
       }
     }
-    for (let s = 0; s < 3; s++) { const i = start + s * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+    for (let s = 0; s < 2; s++) { const i = start + s * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -44,10 +44,10 @@ function grassy(x, z, y) {
 
 export class Grass {
   constructor(scene, quality) {
-    this.radius = quality === 'alta' ? 6 : quality === 'media' ? 4 : 0;
+    this.radius = quality === 'alta' ? 5 : quality === 'media' ? 3 : 0;
     this.enabled = this.radius > 0;
     if (!this.enabled) return;
-    this.per = quality === 'alta' ? 55 : 40;
+    this.per = quality === 'alta' ? 42 : 34;
     const side = this.radius * 2 + 1;
     this.cells = new Map(); this.free = [];
     for (let i = 0; i < side * side; i++) this.free.push(i);

@@ -34,11 +34,19 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   if (opts.shadows) {
     sun.castShadow = true;
     const sh = sun.shadow; sh.mapSize.set(opts.shadowRes || 2048, opts.shadowRes || 2048);
-    const R = 260; Object.assign(sh.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 2600 });
+    const R = 200; Object.assign(sh.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 2600 });
     sh.bias = -0.0006; sh.normalBias = 0.6;
   }
   world.sun = sun;
-  world.followSun = (p) => { sun.target.position.copy(p); sun.position.copy(p).addScaledVector(SUN_DIR, 1200); };
+  // Il sole segue il giocatore a scatti di 16 m: finché resta nello stesso riquadro la mappa delle ombre
+  // può essere riusata (vedi main.js, che la ridisegna a fotogrammi alterni) e i bordi non tremolano.
+  const snap = new THREE.Vector3();
+  world.followSun = (p) => {
+    snap.set(Math.round(p.x / 16) * 16, Math.round(p.y / 16) * 16, Math.round(p.z / 16) * 16);
+    const moved = !snap.equals(sun.target.position);
+    sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 1200);
+    return moved;
+  };
 
   // --- Cielo -------------------------------------------------------------
   const skyMat = new THREE.ShaderMaterial({
@@ -97,8 +105,22 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   tg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
   const terrainMat = makeTerrainMaterial(loadTex);
-  const terrain = new THREE.Mesh(tg, terrainMat);
-  terrain.receiveShadow = true;
+  // Diviso in riquadri che condividono gli stessi vertici: si disegnano solo quelli inquadrati
+  // (prima l'intero terreno veniva disegnato sempre, anche alle spalle della telecamera).
+  const terrain = new THREE.Group();
+  const T = 8, rowV = seg + 1, idx = tg.index.array;
+  for (let ty = 0; ty < T; ty++) for (let tx = 0; tx < T; tx++) {
+    const y0 = Math.floor(seg * ty / T), y1 = Math.floor(seg * (ty + 1) / T), x0 = Math.floor(seg * tx / T), x1 = Math.floor(seg * (tx + 1) / T);
+    const ix = [], box = new THREE.Box3(), v = new THREE.Vector3();
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const q = (y * seg + x) * 6; for (let k = 0; k < 6; k++) ix.push(idx[q + k]);
+    }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) box.expandByPoint(v.fromBufferAttribute(pos, y * rowV + x));
+    const g = new THREE.BufferGeometry();
+    for (const k in tg.attributes) g.setAttribute(k, tg.attributes[k]);
+    g.setIndex(ix); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const m = new THREE.Mesh(g, terrainMat); m.receiveShadow = true; terrain.add(m);
+  }
   scene.add(terrain);
 
   // --- Acqua: riflesso a specchio (cielo, isole, nuvole) come nel lago del video ---
@@ -141,6 +163,17 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
       shader: { name: 'AcquaRiflessa', uniforms: waterUniforms, vertexShader: waterVS, fragmentShader: waterFS(true) },
     });
     waterMat = water.material;
+    // Il riflesso ridisegna la scena: lo aggiorno un fotogramma sì e uno no (a 60 fps non si nota)
+    // e senza i dettagli vicini (erba, abitanti, cavaliere a piedi), che nel riflesso non si vedono.
+    const reflect = water.onBeforeRender; let odd = false;
+    world.reflectHide = [];
+    water.onBeforeRender = (r, sc, cam, ...rest) => {
+      odd = !odd; if (odd) return;
+      const was = world.reflectHide.map((o) => o.visible);
+      world.reflectHide.forEach((o) => { o.visible = false; });
+      reflect.call(water, r, sc, cam, ...rest);
+      world.reflectHide.forEach((o, i) => { o.visible = was[i]; });
+    };
   } else {
     waterMat = new THREE.ShaderMaterial({ uniforms: waterUniforms, vertexShader: waterVS, fragmentShader: waterFS(false) });
     water = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), waterMat);
@@ -150,7 +183,7 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   water.position.y = WORLD.water;
   water.renderOrder = -1; // prima delle nuvole: le nuvole sopra il lago restano visibili
   scene.add(water);
-  world.water = water;
+  world.water = water; world.reflectHide ||= [];
   world.updaters.push((dt, cam) => {
     waterMat.uniforms.time.value += dt;
     // il piano segue la camera così il riflesso non si perde in lontananza

@@ -9,7 +9,7 @@ const TYPES = [
   { name: 'npc_woman', h: 3.0, n: 3 }, { name: 'npc_smith', h: 3.35, n: 2 }, { name: 'npc_guard', h: 3.3, n: 3 },
   { name: 'npc_merchant', h: 3.2, n: 2 }, { name: 'npc_boy', h: 2.1, n: 3 }, { name: 'npc_elder', h: 3.0, n: 2 },
 ];
-const WALK = 2.0, SHOW = 450, ANIM = 220;
+const WALK = 2.0, SHOW = 260, ANIM = 140, SHADOW = 90;
 const lerpAngle = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
 
 export class Villagers {
@@ -54,6 +54,9 @@ export class Villagers {
       const d = v.pos.distanceTo(player);
       v.group.visible = d < SHOW && !!v.anim;
       if (!v.group.visible) continue;
+      // l'ombra solo da vicino: da lontano è un puntino e costa un secondo disegno
+      const sh = d < SHADOW;
+      if (v.shadow !== sh) { v.shadow = sh; v.group.traverse((o) => { if (o.isMesh) o.castShadow = sh; }); }
       if (v.wait > 0) {
         v.wait -= dt; v.speed = Math.max(0, v.speed - dt * 4);
         if (v.wait <= 0) { const p = v.pos; const a = this.rnd() * 6.283, r = 25 + this.rnd() * 60; v.target = new THREE.Vector3(p.x + Math.cos(a) * r, 0, p.z + Math.sin(a) * r); }

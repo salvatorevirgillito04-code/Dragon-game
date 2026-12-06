@@ -24,8 +24,8 @@ const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in win
 // Qualità grafica: alta (PC), media (telefono), bassa (telefoni economici). Si cambia in Opzioni.
 let savedQ = null; try { savedQ = JSON.parse(localStorage.getItem('vaelmar-save-v1'))?.settings?.quality; } catch { /* nessun salvataggio */ }
 // res = risoluzione interna del lato corto (sempre fra 720p e 1080p)
-const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 1024, shadows: true, shadowRes: 2048, res: 1080 },
-  media: { k: 0.6, reflect: true, reflectRes: 512, shadows: true, shadowRes: 1024, res: 900 },
+const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 768, shadows: true, shadowRes: 2048, res: 1080 },
+  media: { k: 0.6, reflect: false, reflectRes: 512, shadows: true, shadowRes: 1024, res: 900 },
   bassa: { k: 0.4, reflect: false, reflectRes: 256, shadows: false, shadowRes: 512, res: 720 } };
 const qName = QUALITY[savedQ] ? savedQ : (isTouch ? 'media' : 'alta');
 const Q = QUALITY[qName];
@@ -55,6 +55,7 @@ function adaptRes(dt) {
 }
 renderer.shadowMap.enabled = Q.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; let shadowTick = false;
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -63,7 +64,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
 addEventListener('resize', () => { applyPR(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const game = { paused: true, running: false, qName, res: () => Math.round(resNow) };
+const game = { paused: true, running: false, qName, renderer, scene, res: () => Math.round(resNow) };
 window.__game = game; // utile per i test automatici
 
 function boot() {
@@ -99,6 +100,8 @@ function boot() {
   const ground = new Ground(scene, world.colliders);
   const grass = new Grass(scene, qName);
   const villagers = new Villagers(scene, world.colliders, qName);
+  // nel riflesso dell'acqua non servono: risparmio un secondo disegno di erba e personaggi
+  world.reflectHide.push(...[grass.mesh, ground.rider, ground.pet, ...villagers.list.map((v) => v.group)].filter(Boolean));
   Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
@@ -339,7 +342,9 @@ function loop(now) {
   let sf = 0;
   if (onFoot) game.ground.updateCamera(dt, camera); else { sf = chase.update(dt, flight); if (game.ground.phase === 'fly') game.ground.cam.init = false; }
   audio.setWind(game.paused || onFoot ? 0 : flight.speed, flight.pos.y);
-  world.followSun(flight.pos);
+  // ombre ridisegnate a fotogrammi alterni (o subito, se il sole si è spostato): metà lavoro, ritardo invisibile
+  shadowTick = !shadowTick;
+  if (world.followSun(flight.pos) || shadowTick) renderer.shadowMap.needsUpdate = true;
   world.update(dt, camera, t);
   game.grass.update(dt, flight.pos, t);
   if (!game.paused) game.villagers.update(dt, flight.pos);

@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd .. && pwd)
 : "${ANDROID_JAR:?imposta ANDROID_JAR}" "${BUILD_TOOLS:?imposta BUILD_TOOLS}"
-VERSION_NAME=${VERSION_NAME:-0.8.1}; VERSION_CODE=${VERSION_CODE:-9}
+VERSION_NAME=${VERSION_NAME:-0.8.2}; VERSION_CODE=${VERSION_CODE:-10}
 B=build; rm -rf "$B"; mkdir -p "$B/assets/www" "$B/classes" "$B/dex"
 
 echo "1/6 Impacchetto il gioco (un solo file JS; la WebView lo serve da https://appassets.androidplatform.net)"
