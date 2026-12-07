@@ -22,11 +22,15 @@ import { browserStorage, KEYS } from './save/storage.js';
 import { newState } from './state.js';
 import { CONTENT_VERSION } from './story/content/version.js';
 import { resolveBoot } from './saveui.js';
+import { Characters } from './chars/manager.js';
+import { devCharsEnabled } from './chars/devflag.js';
 
 // Versione dell'app: unica fonte VERSION_NAME di android/build.sh (iniettata da esbuild come __APP_VERSION__).
 // Eseguito senza build (browser, sviluppo) vale 'dev'.
 // eslint-disable-next-line no-undef
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+// Personaggi principali (F1.3): solo negli ambienti di prova, con ?dev=chars; mai nell'APK, mai salvato.
+const DEV_CHARS = devCharsEnabled({ build: APP_VERSION, search: location.search });
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -116,7 +120,14 @@ function boot() {
   const villagers = new Villagers(scene, world.colliders, qName);
   // nel riflesso dell'acqua non servono: risparmio un secondo disegno di erba e personaggi
   world.reflectHide.push(...[grass.mesh, ground.rider, ground.pet, ...villagers.list.map((v) => v.group)].filter(Boolean));
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers });
+  let chars = null;
+  if (DEV_CHARS) {
+    const buildings = {};
+    for (const b of CITY_BUILDINGS) { const c = world.colliders.find((k) => k.x === b.pos[0] && k.z === b.pos[2]); if (c) buildings[b.id] = c; }
+    chars = new Characters({ scene, colliders: world.colliders, heightAt, region, village: WORLD.village, buildings, quality: qName, story: gs.story, dev: true, reflectHide: world.reflectHide });
+    chars.attachInput({ canvas, input, talkButton: $('btn-talk') });
+  }
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers, chars });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -370,6 +381,8 @@ function loop(now) {
   world.update(dt, camera, t);
   game.grass.update(dt, flight.pos, t);
   if (!game.paused) game.villagers.update(dt, flight.pos);
+  if (game.chars) game.chars.update(dt, { player: game.ground.walking ? game.ground.pos : flight.pos, phase: game.ground.phase, camera,
+    uiOpen: game.ui?.isOpen, paused: game.paused, talkKey: input.wasPressed('KeyT'), isTouch });
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (game.running) ui.update(dt, flight, sf, qs.objective());
   input.endFrame();

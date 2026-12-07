@@ -5,7 +5,8 @@ Requisiti: Node 18+ (usato: 22). Per i test nel browser: Playwright **1.63.0** c
 
 | Comando | Cosa verifica |
 |---|---|
-| `npm test` · oppure `node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs'` | Motore narrativo e salvataggi (unitari, Node puro) |
+| `npm test` · oppure `node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs' 'tests/chars/*.test.mjs'` | Motore narrativo, salvataggi e moduli puri dei personaggi (unitari, Node puro) |
+| `npm run test:chars` · `node tests/browser/chars.cjs` | Personaggi principali (F1.3): interruttore, attività, navigazione, interazione touch, regioni, risorse, prestazioni comparative, screenshot |
 | `npm run test:saves` · `node tests/browser/saves.cjs` | Salvataggi nel browser con localStorage reale (B1–B8) |
 | `npm run test:quests` · `node tests/browser/quests.cjs` | Regressione: tutte le missioni giocabili, valori finali |
 | `npm run test:apk` · `node tests/browser/apk.cjs` | Asset dell'APK nel browser (profilo Pixel 7). Richiede prima `android/build.sh` |
@@ -19,5 +20,8 @@ salvataggi è `VERSION_NAME`).
 Valori di riferimento di `quests.cjs` (Vaelmar 0.8.2): m1.1 lvl 1 xp 98 monete 185 · m1.2 2/15/334 ·
 m1.3 2/171/419 · m2.1 3/372/605 · s.corsa1 4/43/763 · s.corsa2 4/421/853 · s.corsa3 6/35/1175 ·
 s.torri 8/218/1525 · s.uova 10/742/1923.
+
+Interruttore di sviluppo dei personaggi principali: solo senza build e con `?dev=chars` nell'indirizzo
+(`game/index.html?dev=chars`). Nell'APK resta spento anche con il parametro (verificato da `apk.cjs`).
 
 I test nel browser e la prova degli asset dell'APK **non** sostituiscono il collaudo su telefono reale (DT-2, F1.7).

@@ -55,6 +55,8 @@
   #btn-menu { right: 12px; top: 140px; width: 50px; height: 50px; }
   #btn-mount { right: 200px; bottom: 300px; width: 62px; height: 62px; border-color: #e9c46a; font-size: 10px; }
   body.onfoot #btn-fire, body.onfoot #btn-up, body.onfoot #btn-roll, body.onfoot #btn-brake { display: none; }
+  #btn-talk { display: none; right: 24px; bottom: 210px; width: 72px; height: 72px; border-color: #9ad1ff; }
+  body.onfoot.cantalk #btn-talk { display: grid; }
   body.onfoot #cross { display: none; } body.onfoot #hint { top: 80%; }
   /* Pannelli */
   #panel { position: fixed; inset: 0; display: none; background: rgba(5,7,10,.6); z-index: 10; }
@@ -108,6 +110,7 @@
   body.touch #btn-menu { right: auto; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: 46px; height: 46px; }
   body.touch #cross { top: 42%; }
   body.touch #btn-mount { right: 186px; bottom: 100px; width: 56px; height: 56px; }
+  body.touch #btn-talk { right: max(20px, env(safe-area-inset-right)); bottom: 20px; }
   @media (max-width: 700px) { #keys { display: none; } #minimap { width: 120px; height: 120px; } #bl .bar { width: 120px; } #tl .bar { width: 120px; } #br .big { font-size: 17px; } #tracker { width: 48vw; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
@@ -142,6 +145,7 @@
   <div class="tbtn" id="btn-brake">FRENA</div>
   <div class="tbtn" id="btn-menu">☰</div>
   <div class="tbtn" id="btn-mount">SCENDI</div>
+  <div class="tbtn" id="btn-talk">PARLA</div>
 </div>
 
 <div id="panel"><div id="pbox" class="card"><div id="tabs"></div><div id="pbody"></div></div></div>

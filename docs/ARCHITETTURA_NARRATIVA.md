@@ -1,4 +1,4 @@
-# Architettura narrativa — "Il patto delle ali" (F1.1)
+# Architettura narrativa — "Il patto delle ali" (F1.1–F1.3)
 
 Nucleo in `game/src/story/`. **Non è ancora collegato al gioco**: `questsys.js` e `data/quests.js` restano la fonte attiva fino a F1.5.
 Test: vedi `docs/TEST.md`.
@@ -87,6 +87,33 @@ nel frattempo), poi `ackPending`; il director riceve lo stato adottato al suo co
 e non riapplica nulla. Non persistita: si scarta, il director la ripete dallo stato in memoria (mai adottata).
 Test: `tests/save/reconcile.test.mjs`.
 
+## Personaggi principali (F1.3) — `game/src/chars/`
+Strati separati: **identità** (`story/content/characters.js` + `chars/registry.js`: id stabili, tipo protagonista/drago/umano/creatura,
+modello provvisorio) · **presenza** (`presence.js`, pura: chi esiste in base allo stato narrativo, sola lettura) · **autorità**
+(`brain.js`, pura) · **attività** (`activities.js`, pura: punti del villaggio e programmi) · **navigazione** (`nav.js`, pura) ·
+**interazione** (`interact.js`, pura) · **orchestrazione e grafica** (`manager.js`). Nessuna scrittura nello stato di gioco, nello
+stato narrativo o nei salvataggi; nessuna modifica a `npcs.js` (abitanti anonimi) né a `ground.js` (Arin e Brace).
+
+- **Interruttore di sviluppo** (`devflag.js`): spento di default; acceso solo senza build (`APP_VERSION` = `dev`) e con `?dev=chars`.
+  Nell'APK è sempre spento. Non viene salvato. Fino all'introduzione narrativa (F1.4+) Gunnar, Dagna, Hakon e Ilse esistono solo così;
+  Edric, Morven, Seren e Ytharis non hanno presenza.
+- **Autorità (una sola per personaggio)**: `scripted` (controllo narrativo, futuro) > `safety` (posizione non valida, blocco) >
+  `interact` > `activity` > `idle`. I livelli inferiori restano sospesi e riprendono al rilascio (il programma non si perde).
+- **Movimento**: solo su terreno percorribile (quota ≥ 4 m, niente acqua, pendenza ≤ 0,9, fuori dai collider degli edifici,
+  entro 420 m dal centro di Corvaldo). Percorso impossibile → si passa al passo successivo; tutti impossibili → sosta di 10 s e nuovo
+  tentativo. Blocco (avanzamento < 0,6 m in 2,5 s, 3 volte) → `safety`: riposizionamento solo se il personaggio **e** il punto d'arrivo
+  sono fuori visuale; in vista si ferma e cambia attività. Nessuna garanzia di sblocco a tempo.
+- **Prima comparsa** solo fuori visuale o oltre 200 m; se la telecamera continua a inquadrarlo, compare comunque dopo 3 s (un personaggio necessario non resta mai nascosto). Sospensione oltre 600 m (nessuna logica né grafica).
+- **Vincoli trasversali** (valgono anche per le fasi successive, dialoghi e narrativa compresi): nessuna posizione dentro edifici, ostacoli o acqua non camminabile; nessun teletrasporto in vista. Alla rimozione si liberano solo le risorse proprie della copia (scheletro, etichetta): geometrie, materiali e texture dei modelli sono condivisi e restano.
+- **Interazione provvisoria**: PARLA (touch, al posto di FUOCO quando si è a piedi) o T (PC) entro 6 m; tocco diretto sul personaggio
+  entro 8 m (solo tocco breve < 280 ms, < 12 px, un dito, joystick e pulsanti fermi). Distanza, linea di vista e disponibilità
+  verificate di nuovo all'avvio. Una interazione alla volta. Il personaggio si ferma, si gira verso Arin e mostra "…" per 3 s;
+  termina allontanandosi oltre 9 m, perdendo la visuale, aprendo il menu, risalendo sul drago, lasciando Corvaldo, alla rimozione del
+  personaggio o se subentra il controllo narrativo.
+- **Telefono**: decisioni a 10/4/2/1 Hz secondo la distanza (60/160/260 m), animazioni solo entro 140 m e al massimo 8/12/16
+  personaggi animati (bassa/media/alta), ombre entro 90 m e non in qualità bassa, modelli condivisi (cache + clone dello scheletro,
+  scheletro liberato alla rimozione), metriche in `game.chars.metrics`.
+
 ## Debito tecnico
 - **DT-1 — Validatore e condizioni `not`.** Il controllo delle missioni irraggiungibili considera ogni `{ not: … }` sempre soddisfacibile. Una missione bloccata solo da un `not` impossibile (per esempio `not` di un flag impostato all'avvio e mai spento) non viene segnalata. **Da risolvere prima della validazione definitiva della campagna** (analisi dei flag che possono restare spenti o essere spenti con `clearFlag`).
 - **DT-2 — Test Android reali mancanti.** Chiusura forzata, sospensione e riapertura sono verificate solo in simulazione e nel browser. Nessuna garanzia sulla perdita massima di dati finché non si prova su telefono (F1.7).
@@ -95,3 +122,9 @@ Test: `tests/save/reconcile.test.mjs`.
 - **DT-5 — Script di test nel browser. RISOLTO (C2).** In `tests/browser/`, comandi in `docs/TEST.md`.
 - **DT-6 — Notifiche durante l'adozione di transazioni riconciliate.** Se il director deve adottare uno stato persistito di una transazione diversa dalla sua (`{ ok: false, adopt }`), gli eventi narrativi di quella transazione non vengono emessi. Lo stato resta corretto. **Da risolvere prima dell'attivazione del director.**
 - **DT-7 — Prova di "non persistita".** Due letture riuscite consecutive di uno slot vuoto o illeggibile vengono considerate prova che la transazione non è persistita; con un archivio che restituisce letture incoerenti questo non è dimostrato. **Da verificare e risolvere prima dell'attivazione del director.**
+- **DT-8 — Animazioni e aspetto provvisori (F1.3).** I modelli hanno solo `idle` e `walk`: il lavoro è simulato con piccole variazioni procedurali (inclinazione e rotazione del busto). I quattro personaggi usano gli stessi modelli degli abitanti anonimi e si distinguono solo per l'etichetta di prova. Da sostituire con asset definitivi (previa autorizzazione dei crediti).
+- **DT-9 — Ostacoli circolari (F1.3).** Navigazione e collisioni usano i cerchi degli edifici già esistenti (come Arin e gli abitanti anonimi): gli angoli degli edifici rettangolari possono essere sfiorati visivamente. La deviazione attorno agli ostacoli è semplice (profondità 3); in un villaggio più fitto servirà una griglia o un grafo di percorsi.
+- **DT-10 — Abitanti anonimi e personaggi non si evitano a vicenda (F1.3).** Per lasciare invariato il comportamento degli anonimi (`npcs.js` non modificato) le due popolazioni possono compenetrarsi tra loro.
+- **DT-11 — Prestazioni solo nel browser (F1.3).** Le misure comparative sono fatte con Chromium headless e grafica software; nessun dato su telefono reale fino a F1.7.
+- **DT-12 — Comparsa di riserva visibile (F1.3).** Se un personaggio viene inquadrato da vicino prima di essere apparso, dopo 3 s compare di colpo. Raro (caricamento o salto vicino a lui); da sostituire con una dissolvenza quando i materiali saranno per copia.
+

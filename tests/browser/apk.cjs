@@ -32,6 +32,16 @@ if (!fs.existsSync(path.join(ROOT, 'www', 'index.html'))) { console.error('Asset
   await p.evaluate(() => window.__game.onBack()); await p.waitForTimeout(300);
   console.log('menu dopo Indietro:', await p.evaluate(() => window.__game.ui.isOpen), 'qualità:', await p.evaluate(() => window.__game.qName));
   console.log('versione:', await p.evaluate(() => window.__game.saves?.app));
+  // F1.3: nell'APK l'interruttore dei personaggi non si accende nemmeno con ?dev=chars
+  const p2 = await ctx.newPage();
+  await serve(p2, 'https://appassets.androidplatform.net', ROOT);
+  p2.on('pageerror', (e) => errs.push(e.message));
+  await p2.goto('https://appassets.androidplatform.net/www/index.html?dev=chars');
+  await p2.waitForFunction(() => !document.getElementById('play').disabled || /Errore/.test(document.getElementById('loading').textContent), null, { timeout: 120000 });
+  await p2.tap('#play'); await p2.waitForTimeout(800);
+  const devChars = await p2.evaluate(() => window.__game.chars);
+  console.log('personaggi di prova nell\'APK con ?dev=chars:', devChars === null ? 'spenti' : 'ACCESI');
+  if (devChars !== null) errs.push('interruttore dei personaggi acceso nell\'APK');
   console.log('errors:', errs.join(' | ') || 'none');
   await b.close();
   if (errs.length) process.exitCode = 1;
