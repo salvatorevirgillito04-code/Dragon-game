@@ -12,7 +12,7 @@ B=build; rm -rf "$B"; mkdir -p "$B/assets/www" "$B/classes" "$B/dex"
 
 echo "1/6 Impacchetto il gioco (un solo file JS; la WebView lo serve da https://appassets.androidplatform.net)"
 npx --yes esbuild@0.24.0 "$ROOT/game/src/main.js" --bundle --format=iife --minify --target=es2020 \
-  --alias:three="$ROOT/game/vendor/three.module.js" --outfile="$B/assets/www/game.js" --log-level=warning
+  --alias:three="$ROOT/game/vendor/three.module.js" --define:__APP_VERSION__="\"$VERSION_NAME\"" --outfile="$B/assets/www/game.js" --log-level=warning
 python3 - "$ROOT/game/index.html" "$B/assets/www/index.html" <<'PY'
 import sys, re
 s = open(sys.argv[1], encoding='utf-8').read()

@@ -17,12 +17,26 @@ import { UI } from './ui.js';
 import { heightAt, region, WORLD } from './terrain.js';
 import { DRAGON_SPECIES, CITY_BUILDINGS } from './data/progression.js';
 import { questXp } from './data/quests.js';
+import { SaveManager } from './save/saveManager.js';
+import { browserStorage, KEYS } from './save/storage.js';
+import { newState } from './state.js';
+import { CONTENT_VERSION } from './story/content/version.js';
+import { resolveBoot } from './saveui.js';
+
+// Versione dell'app: unica fonte VERSION_NAME di android/build.sh (iniettata da esbuild come __APP_VERSION__).
+// Eseguito senza build (browser, sviluppo) vale 'dev'.
+// eslint-disable-next-line no-undef
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 // Qualità grafica: alta (PC), media (telefono), bassa (telefoni economici). Si cambia in Opzioni.
-let savedQ = null; try { savedQ = JSON.parse(localStorage.getItem('vaelmar-save-v1'))?.settings?.quality; } catch { /* nessun salvataggio */ }
+const saves = new SaveManager({ storage: browserStorage(), defaults: newState, contentVersion: CONTENT_VERSION, app: APP_VERSION });
+let BOOT = saves.load();
+let savedQ = BOOT.game?.settings?.quality;
+// come nella 0.8.2: se il salvataggio non indica una qualità valida, si usa quella scritta nella v1 grezza (anche se illeggibile come partita)
+if (!['alta', 'media', 'bassa'].includes(savedQ)) try { savedQ = JSON.parse(localStorage.getItem(KEYS.v1))?.settings?.quality; } catch { /* nessun salvataggio */ }
 // res = risoluzione interna del lato corto (sempre fra 720p e 1080p)
 const QUALITY = { alta: { k: 1, reflect: true, reflectRes: 768, shadows: true, shadowRes: 2048, res: 1080 },
   media: { k: 0.6, reflect: false, reflectRes: 512, shadows: true, shadowRes: 1024, res: 900 },
@@ -64,7 +78,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.5, 16000);
 addEventListener('resize', () => { applyPR(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const game = { paused: true, running: false, qName, renderer, scene, res: () => Math.round(resNow) };
+const game = { paused: true, running: false, qName, renderer, scene, saves, res: () => Math.round(resNow) };
 window.__game = game; // utile per i test automatici
 
 function boot() {
@@ -83,7 +97,7 @@ function boot() {
     scene.environmentIntensity = 0.75;
     pm.dispose();
   }
-  const gs = new GameState((ev, d) => onEvent(ev, d));
+  const gs = new GameState((ev, d) => onEvent(ev, d), saves, BOOT);
   const input = new Input(canvas);
   input.invertY = gs.s.settings.invertY;
   const audio = new GameAudio(); audio.musicOn = gs.s.settings.music;
@@ -142,9 +156,13 @@ function boot() {
   // Hook per l'app Android: tasto Indietro e passaggio in background
   game.onBack = () => { if (!game.running) return; if (ui.isOpen) ui.close(); else ui.open('diario'); };
   game.onAppPause = () => { gs.s.pos = savePos(); gs.save(); audio.ctx?.suspend(); if (game.running && !ui.isOpen) ui.open('diario'); };
-  $('newgame').onclick = () => { if (gs.s.completed.length === 0 || confirm('Cancellare il salvataggio e ricominciare?')) { gs.reset(); location.reload(); } };
+  $('newgame').onclick = () => {
+    if (gs.s.completed.length && !confirm('Nuova partita? I progressi attuali verranno conservati in una copia di sicurezza, ripristinabile da Opzioni.')) return;
+    const r = gs.reset(); if (r.ok) location.reload(); else alert(saves.describe(r) + (r.note ? `\n${r.note}` : ''));
+  };
   setInterval(() => { if (game.running) { gs.s.pos = savePos(); gs.save(); } }, 5000);
   requestAnimationFrame(loop);
+  for (const n of BOOT.notes || []) ui.toast('Salvataggio', n, 'info');
 }
 
 // ---------- Eventi di progressione ----------
@@ -155,6 +173,10 @@ function onEvent(ev, d) {
     audio.levelUp();
     ui.toast(`Livello ${d.level}!`, d.items.map((i) => i.label).join(' · ') + ` · +${d.coins} monete`, 'levelup');
     for (const it of d.items) if (it.type === 'egg') ui.toast('Un uovo si è schiuso!', `${it.label}: sceglilo nel pannello Drago (K).`, 'quest');
+  } else if (ev === 'save') {
+    // Avviso una sola volta per serie di errori; e quando il salvataggio torna a funzionare
+    if (!d.ok && !game.saveWarned) { game.saveWarned = true; ui.toast('Salvataggio non riuscito', game.saves.describe(d), 'fail'); }
+    else if (d.ok && game.saveWarned) { game.saveWarned = false; ui.toast('Salvataggio riuscito', 'I progressi sono di nuovo al sicuro.', 'done'); }
   } else if (ev === 'dragonlevel') {
     ui.toast(`Brace sale al livello ${d.level}`, 'Più veloce, più resistente, fiamma più calda.', 'done');
   }
@@ -355,6 +377,6 @@ function loop(now) {
 }
 
 // lascia disegnare la schermata del titolo prima della generazione del mondo
-setTimeout(() => {
-  try { boot(); } catch (e) { $('loading').textContent = 'Errore durante il caricamento: ' + e.message; console.error(e); }
+setTimeout(async () => {
+  try { BOOT = await resolveBoot(saves, BOOT); boot(); } catch (e) { $('loading').textContent = 'Errore durante il caricamento: ' + e.message; console.error(e); }
 }, 30);

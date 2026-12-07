@@ -1,0 +1,14 @@
+{
+  "name": "vaelmar",
+  "private": true,
+  "description": "Vaelmar – Il patto delle ali: script di test (nessuna dipendenza di esecuzione)",
+  "scripts": {
+    "test": "node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs'",
+    "test:saves": "node tests/browser/saves.cjs",
+    "test:quests": "node tests/browser/quests.cjs",
+    "test:apk": "node tests/browser/apk.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

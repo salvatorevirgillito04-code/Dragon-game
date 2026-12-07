@@ -21,8 +21,13 @@ test('nessun file della storia importa three o moduli di gioco', () => {
   }
 });
 
-test('il gioco non importa ancora il nuovo nucleo (director non attivo)', () => {
-  const src = path.resolve(ROOT, '..');
-  for (const f of fs.readdirSync(src).filter((n) => n.endsWith('.js')))
-    assert.ok(!/from\s+['"]\.\/story\//.test(fs.readFileSync(path.join(src, f), 'utf8')), `${f} importa story/`);
+test('il gioco non raggiunge il director né l\'indice del nucleo (director non attivo)', () => {
+  const src = path.resolve(ROOT, '..'), seen = new Set(), stack = [path.join(src, 'main.js')];
+  while (stack.length) {
+    const f = stack.pop(); if (seen.has(f)) continue; seen.add(f);
+    for (const i of imports(f)) if (i.startsWith('.')) stack.push(path.resolve(path.dirname(f), i));
+  }
+  const bad = [...seen].filter((f) => /story[\\/](index|core[\\/]director)\.js$/.test(f));
+  assert.deepEqual(bad, []);
+  assert.ok(seen.has(path.join(src, 'save', 'saveManager.js')), 'il grafo degli import è stato percorso');
 });

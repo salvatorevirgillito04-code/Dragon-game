@@ -1,7 +1,7 @@
 # Architettura narrativa — "Il patto delle ali" (F1.1)
 
 Nucleo in `game/src/story/`. **Non è ancora collegato al gioco**: `questsys.js` e `data/quests.js` restano la fonte attiva fino a F1.5.
-Test: `node --test 'tests/story/*.test.mjs'`.
+Test: vedi `docs/TEST.md`.
 
 ## Fonti di verità
 | Dato | Fonte unica | Note |
@@ -53,5 +53,45 @@ Se un aggiornamento dei contenuti rimuove un passo, la riparazione riprende dal 
 - **Ripetizione della campagna**: `run: { id, mode }` nello stato. Un nuovo run azzererà completate/attiva/flag di storia mantenendo `GameState`; le ricompense restano non ripetibili (chiave globale), gli incrementi ripartono (chiave per run).
 - **Materiale storico** (decisione B): i passi giocabili attuali sono conservati come `legacySteps` con id stabili in `content/missions/legacy.js`, per il riuso nell'Atto I.
 
+## Salvataggi (F1.2) — `game/src/save/`
+| Chiave | Contenuto | Regola |
+|---|---|---|
+| `vaelmar-save-v1` | salvataggio originale 0.8.x | mai scritto né cancellato |
+| `vaelmar-v1-archive` | `{ raw, checksum, archivedAt }` | scritto una volta, solo dopo il primo v2 verificato; mai sovrascritto |
+| `vaelmar-save-v2.a` / `.b` | involucro v2 (`envelope.js`) | scrittura alternata, rilettura di verifica |
+| `vaelmar-save-v2.backup.<ora>` | copie di sicurezza (nuova partita, prima di un ripristino) | massimo 3; eliminazione solo dal giocatore |
+| `vaelmar-save-v2.quarantine.<ora>.<slot>` | slot danneggiati messi da parte | massimo 3; eliminazione solo dal giocatore |
+
+- **Involucro:** `{ format, fmt, meta: { seq, savedAt, app, kind, schemas: { game, story }, contentVersion, origin, size }, checksum, payload }`.
+  Il checksum FNV-1a copre formato, versione del formato, tutti i metadati e il payload. Rileva corruzioni accidentali, **non** è una protezione crittografica.
+- **Documento unico** `{ game, story }`: progressione, risorse, ricompense, checkpoint e ledger si scrivono con una sola `setItem`.
+- **Caricamento:** slot valido con seq più alto → l'altro slot valido → senza danni: migrazione v1 o partita nuova → con danni (o archivio senza v2): **scelta del giocatore** (v1, archivio, copie, nuova, annulla).
+  Formato o schema futuro → **sola lettura**, nessuna scrittura (non trattato come assente).
+- **Scrittura:** uno slot danneggiato o in conflitto va in quarantena prima del riuso; se la quarantena non riesce, non viene toccato e il salvataggio non avviene (avviso).
+  Rilettura diversa = scrittura non riuscita, salvo che il contenuto riletto sia valido e identico.
+- **Transazioni narrative** (`storyhost.js`, non ancora collegato): ricompense applicate a una copia dello stato, notifiche raccolte; adozione solo dopo la scrittura verificata. Un fallimento lascia la memoria invariata: il director ripete partendo da essa, quindi nessuna ricompensa doppia.
+  Autosalvataggio e transazioni sono distinti (`kind: 'autosave' | 'transaction'`).
+- **Fino a F1.5** `game.completed/active` restano la fonte di verità; `save/sync.js` copia a ogni salvataggio le missioni completate nel motore storico in `story`, segnando la ricompensa nel ledger. Completare m1.1 nel motore storico equivale alla condizione della decisione A (capacità conservate).
+- **Nuova partita:** copia verificata dello stato corrente, poi partita nuova; senza copia valida (spazio, limite di 3) l'operazione è annullata.
+  **Ripristino:** prima una copia dello stato corrente; se le copie superano il limite, quella ripristinata viene spostata (eliminata solo dopo che il suo contenuto è verificato nei salvataggi principali).
+
+### Transazioni ambigue (C1)
+Ogni scrittura porta un id stabile `meta.tx` (sessione.contatore). Se `set()` riesce ma la rilettura fallisce o non
+coincide, la scrittura è **in sospeso**: il gestore blocca ogni autosalvataggio, transazione, nuova partita e
+ripristino (`error: 'pending'`) e non scrive nulla finché `reconcile()` non decide, rileggendo lo slot, cosa
+caricherebbe un riavvio: *persistita* (stesso tx e stesso payload), *non persistita* (documento valido diverso
+subito; slot vuoto o illeggibile dopo due letture riuscite consecutive) o *indeterminata* (lettura impossibile:
+resta tutto bloccato). La riconciliazione non scrive mai. Una transazione persistita resta in sospeso finché l'host
+non la adotta: le sue ricompense si applicano allo stato **corrente** in memoria (si conservano i progressi fatti
+nel frattempo), poi `ackPending`; il director riceve lo stato adottato al suo commit successivo (`{ ok, adopt }`)
+e non riapplica nulla. Non persistita: si scarta, il director la ripete dallo stato in memoria (mai adottata).
+Test: `tests/save/reconcile.test.mjs`.
+
 ## Debito tecnico
 - **DT-1 — Validatore e condizioni `not`.** Il controllo delle missioni irraggiungibili considera ogni `{ not: … }` sempre soddisfacibile. Una missione bloccata solo da un `not` impossibile (per esempio `not` di un flag impostato all'avvio e mai spento) non viene segnalata. **Da risolvere prima della validazione definitiva della campagna** (analisi dei flag che possono restare spenti o essere spenti con `clearFlag`).
+- **DT-2 — Test Android reali mancanti.** Chiusura forzata, sospensione e riapertura sono verificate solo in simulazione e nel browser. Nessuna garanzia sulla perdita massima di dati finché non si prova su telefono (F1.7).
+- **DT-3 — Limite delle quarantene.** Con 3 salvataggi danneggiati già conservati, un quarto slot danneggiato blocca il salvataggio finché il giocatore non le elimina da Opzioni. Raro, ma da rivedere con dati reali.
+- **DT-4 — Versione dell'app. RISOLTO (C3).** `APP_VERSION` viene da `VERSION_NAME` di `android/build.sh` (esbuild `--define:__APP_VERSION__`); senza build vale `dev`.
+- **DT-5 — Script di test nel browser. RISOLTO (C2).** In `tests/browser/`, comandi in `docs/TEST.md`.
+- **DT-6 — Notifiche durante l'adozione di transazioni riconciliate.** Se il director deve adottare uno stato persistito di una transazione diversa dalla sua (`{ ok: false, adopt }`), gli eventi narrativi di quella transazione non vengono emessi. Lo stato resta corretto. **Da risolvere prima dell'attivazione del director.**
+- **DT-7 — Prova di "non persistita".** Due letture riuscite consecutive di uno slot vuoto o illeggibile vengono considerate prova che la transazione non è persistita; con un archivio che restituisce letture incoerenti questo non è dimostrato. **Da verificare e risolvere prima dell'attivazione del director.**

@@ -35,7 +35,13 @@ export class Director {
   // Commit atomico --------------------------------------------------------------
   _commit(reason, fn) {
     const res = transact(this.state, fn, this.now());
-    if (this.port.commit({ story: res.state, outbox: res.outbox, reason }) !== true) return false;
+    const r = this.port.commit({ story: res.state, outbox: res.outbox, reason });
+    if (r && typeof r === 'object' && r.adopt) {
+      // Il porto ha riconciliato una transazione ambigua già persistita: si adotta lo stato persistito.
+      if (r.ok) { this.state = r.adopt; for (const e of res.events) this.bus.emit(e.type, e); return true; }
+      const snap = this._snapshotExit(); this.state = r.adopt; this._leave(snap); this.resume(); return false;
+    }
+    if (r !== true) return false;
     this.state = res.state;
     for (const e of res.events) this.bus.emit(e.type, e);
     return true;
@@ -151,7 +157,7 @@ export class Director {
       tx.events.push({ type: 'stepFailed', missionId: a.missionId, stepId: a.stepId, reason, policy: toCp ? 'checkpoint' : 'retryStep' });
     });
     assertTransition(STEP_TRANSITIONS, 'failed', 'enter');
-    if (!ok) { this._enterStep(); return false; } // commit rifiutato: si riprende lo stesso passo dallo stato salvato
+    if (!ok) { if (this.phase === 'failed') this._enterStep(); return false; } // commit rifiutato: si riprende lo stesso passo (se il porto ha fatto adottare un altro stato, il director è già riallineato)
     this._enterStep();
     return true;
   }

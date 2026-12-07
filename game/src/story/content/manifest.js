@@ -5,7 +5,9 @@ import { CHARACTERS } from './characters.js';
 import { FLAGS, VARS } from './flags.js';
 import { LEGACY_MISSIONS } from './missions/legacy.js';
 
-export const CONTENT_VERSION = '0.1.0';
+import { CONTENT_VERSION } from './version.js';
+
+export { CONTENT_VERSION };
 
 export const MANIFEST = {
   contentVersion: CONTENT_VERSION,

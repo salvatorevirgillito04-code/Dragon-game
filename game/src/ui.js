@@ -8,6 +8,10 @@ const $ = (id) => document.getElementById(id);
 const fmtH = (min) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const saveStatus = (sv) => sv.mode === 'memory' ? 'Non attivo: i progressi di questa sessione non vengono salvati.'
+  : sv.mode === 'readonly' ? 'Sola lettura: salvataggio di una versione più recente del gioco.'
+    : sv.status === 'ok' ? `Attivo · ultimo salvataggio n. ${sv.seq}` : `Non riuscito: ${sv.describe({ error: sv.lastError })}`;
+
 export class UI {
   constructor(game) {
     this.g = game;
@@ -250,14 +254,19 @@ export class UI {
   }
 
   tab_opzioni() {
-    const st = this.g.gs.s.settings;
+    const st = this.g.gs.s.settings, sv = this.g.saves;
     return `<h3>Opzioni</h3>
       <div class="row"><div class="grow"><b>Inverti asse verticale</b><small>Muso in su tirando il mouse verso di te, come un aereo.</small></div><button class="btn ghost" data-opt="invertY">${st.invertY ? 'Attivo' : 'Spento'}</button></div>
       <div class="row"><div class="grow"><b>Qualità grafica</b><small>Alta: riflessi e ombre nitidi (PC). Media: telefoni recenti. Bassa: telefoni economici. Riavvia il mondo.</small></div>${['alta', 'media', 'bassa'].map((q) => `<button class="btn ${this.g.qName === q ? '' : 'ghost'}" data-q="${q}">${q}</button>`).join('')}</div>
       <div class="row"><div class="grow"><b>Musica</b></div><button class="btn ghost" data-opt="music">${st.music ? 'Attiva' : 'Spenta'}</button></div>
       <div class="row"><div class="grow"><b>Nome del cavaliere</b></div><input id="pn" value="${esc(this.g.gs.s.name)}" maxlength="16" style="background:#111;color:#fff;border:1px solid #555;border-radius:6px;padding:6px"><button class="btn ghost" data-opt="name">Salva</button></div>
       <div class="row"><div class="grow"><b>Tempo di gioco</b><small>${Math.round(this.g.gs.s.stats.playTime / 60)} minuti · ${(this.g.gs.s.stats.distance / 1000).toFixed(1)} km volati</small></div></div>
-      <div class="row"><div class="grow"><b>Ricomincia da capo</b><small>Cancella il salvataggio su questo dispositivo.</small></div><button class="btn ghost" data-opt="reset">Cancella</button></div>`;
+      <div class="row"><div class="grow"><b>Nuova partita</b><small>I progressi attuali vengono conservati in una copia di sicurezza (al massimo ${sv.maxBackups}).</small></div><button class="btn ghost" data-opt="reset">Nuova partita</button></div>
+      <div class="row"><div class="grow"><b>Salvataggio</b><small>${esc(saveStatus(sv))}</small></div></div>
+      ${sv.listBackups().map((b) => b.status === 'ok'
+    ? `<div class="row"><div class="grow"><b>Copia del ${esc(new Date(b.meta.savedAt).toLocaleString('it-IT'))}</b><small>${esc(b.summary.name || '')} · livello ${b.summary.level} · ${b.summary.completed} missioni · ${esc(b.summary.reason)}</small></div><button class="btn ghost" data-restore="${esc(b.key)}">Ripristina</button><button class="btn ghost" data-delbk="${esc(b.key)}">Elimina</button></div>`
+    : `<div class="row"><div class="grow"><b>Copia illeggibile</b><small>${esc(b.reason || b.status)}</small></div><button class="btn ghost" data-delbk="${esc(b.key)}">Elimina</button></div>`).join('')}
+      ${sv.quarantineKeys().length ? `<div class="row"><div class="grow"><b>Salvataggi danneggiati conservati: ${sv.quarantineKeys().length}</b><small>Non recuperabili dal gioco; occupano spazio.</small></div><button class="btn ghost" data-opt="delq">Elimina</button></div>` : ''}`;
   }
 
   onPanelClick(e) {
@@ -271,6 +280,14 @@ export class UI {
     else if (d.opt === 'music') { g.gs.s.settings.music = !g.gs.s.settings.music; g.audio.musicOn = g.gs.s.settings.music; this.render(); }
     else if (d.opt === 'name') { const v = $('pn').value.trim(); if (v) g.gs.s.name = v; g.gs.save(); this.render(); }
     else if (d.q) { g.gs.s.settings.quality = d.q; g.gs.s.pos = g.flight.pos.toArray(); g.gs.save(); location.reload(); }
-    else if (d.opt === 'reset') { if (confirm('Cancellare davvero il salvataggio?')) { g.gs.reset(); location.reload(); } }
+    else if (d.opt === 'reset') {
+      if (!confirm('Nuova partita? I progressi attuali verranno conservati in una copia di sicurezza, ripristinabile da qui.')) return;
+      const r = g.gs.reset(); if (r.ok) location.reload(); else { alert(g.saves.describe(r) + (r.note ? `\n${r.note}` : '')); this.render(); }
+    } else if (d.restore) {
+      if (!confirm('Ripristinare questa copia? Lo stato attuale verrà prima conservato in una nuova copia di sicurezza.')) return;
+      g.gs.s.pos = g.flight.pos.toArray();
+      const r = g.gs.restore(d.restore); if (r.ok) location.reload(); else { alert(g.saves.describe(r) + (r.note ? `\n${r.note}` : '')); this.render(); }
+    } else if (d.delbk) { if (confirm('Eliminare definitivamente questa copia di sicurezza?')) { g.saves.deleteBackup(d.delbk); this.render(); } }
+    else if (d.opt === 'delq') { if (confirm('Eliminare definitivamente i salvataggi danneggiati conservati?')) { g.saves.deleteQuarantine(); this.render(); } }
   }
 }

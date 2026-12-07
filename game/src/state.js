@@ -1,7 +1,6 @@
 // Stato del giocatore, salvataggio, livelli, premi, città e drago.
 import { xpToNext, rewardFor, MAX_LEVEL, dragonXpToNext, dragonStats, MAX_DRAGON_LEVEL, CITY_BUILDINGS, buildingCost, CITY_MAX_STORY, DRAGON_SPECIES } from './data/progression.js';
-
-const KEY = 'vaelmar-save-v1';
+import { syncLegacyToStory } from './save/sync.js';
 
 export function newState() {
   return {
@@ -17,13 +16,21 @@ export function newState() {
 }
 
 export class GameState {
-  constructor(bus) {
+  // saves: SaveManager (save/saveManager.js) · boot: esito del caricamento { game, story }
+  constructor(bus, saves, boot) {
     this.bus = bus; // funzione(evento, dati) per notifiche UI
-    this.s = this.load() || newState();
+    this.saves = saves;
+    this.s = boot.game; this.story = boot.story;
   }
-  load() { try { const j = JSON.parse(localStorage.getItem(KEY)); return j && j.v === 1 ? { ...newState(), ...j } : null; } catch { return null; } }
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* spazio esaurito o modalità privata */ } }
-  reset() { localStorage.removeItem(KEY); this.s = newState(); }
+  // Documento da salvare: stato di gioco + stato narrativo sincronizzato col motore missioni storico.
+  payload() { this.story = syncLegacyToStory(this.s, this.story).story; return { game: this.s, story: this.story }; }
+  // Se una scrittura precedente è in sospeso (C1) si riconcilia una volta (onPending, fornito dall'host narrativo)
+  // e si riprova; se resta indeterminata non si scrive nulla.
+  _settled(fn) { let r = fn(); if (!r.ok && r.error === 'pending' && this.onPending?.()) r = fn(); return r; }
+  save() { const r = this._settled(() => this.saves.save(this.payload())); this.bus('save', r); return r; }
+  // Nuova partita non distruttiva: prima una copia di sicurezza verificata; se fallisce, nulla cambia.
+  reset() { const r = this._settled(() => this.saves.reset(this.payload())); if (r.ok) { this.s = r.game; this.story = r.story; } return r; }
+  restore(key) { const r = this._settled(() => this.saves.restore(key, this.payload())); if (r.ok) { this.s = r.game; this.story = r.story; } return r; }
 
   // Moltiplicatori dati dalla città
   get mult() {
