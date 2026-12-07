@@ -1,4 +1,4 @@
-# Architettura narrativa — "Il patto delle ali" (F1.1–F1.3)
+# Architettura narrativa — "Il patto delle ali" (F1.1–F1.4)
 
 Nucleo in `game/src/story/`. **Non è ancora collegato al gioco**: `questsys.js` e `data/quests.js` restano la fonte attiva fino a F1.5.
 Test: vedi `docs/TEST.md`.
@@ -114,6 +114,18 @@ stato narrativo o nei salvataggi; nessuna modifica a `npcs.js` (abitanti anonimi
   personaggi animati (bassa/media/alta), ombre entro 90 m e non in qualità bassa, modelli condivisi (cache + clone dello scheletro,
   scheletro liberato alla rimozione), metriche in `game.chars.metrics`.
 
+## Motore dialoghi (F1.4) — `game/src/dialogue/`
+
+Solo con l'interruttore di sviluppo (`?dev=chars`, mai nell'APK). Director scollegato: nessun effetto, nessuna ricompensa, nessuna scrittura nello stato narrativo o nei salvataggi.
+
+- **Formato e validazione**: quelli del registro (`{ id, start, nodes }`, `next` oppure `choices`), controllati da `core/validate.js`. `runner.js` (logica pura) rifiuta i dialoghi con `effects` finché il director è scollegato e legge le condizioni su una copia congelata dello stato.
+- **Pilota** (`pilot.js`): Gunnar a Corvaldo, 5 nodi, una scelta, testi provvisori. **Fuori dal manifest**: registro, `CONTENT_VERSION` e salvataggi invariati. Gli altri personaggi mantengono il "…" provvisorio di F1.3.
+- **Sessione** (`session.js`): una sola conversazione; chiusura unica e idempotente (due cause insieme: vale la prima). Apertura da T, PARLA o tocco tramite l'aggancio `interactStart`; il gestore dei personaggi trattiene l'interazione (`held`) finché il dialogo è aperto.
+- **Input**: solo eventi pointer nel pannello (un gesto = un'azione; due tocchi = due azioni; trascinamento > 12 px = nessuna azione; rilascio fuori dal pannello = nessuna azione); una scelta comparsa da meno di 300 ms (o non ancora disegnata due volte) non si prende per errore. Tastiera: Spazio/Invio/E avanti, 1–3 scelte, Esc chiude; ripetizione automatica ignorata; T non avanza. Mouse bloccato sul gioco: il clic avanza, le scelte con 1–3.
+- **Chiusure**: fine, ✕, Esc, Indietro (Android), menu/pausa, volo, distanza, perdita di visuale, priorità superiore, rimozione del personaggio, perdita di focus (`blur`) e app in background (`visibilitychange`, causa distinta).
+- **Durante e dopo**: Arin fermo (la telecamera no), G disattivato; dopo la chiusura i comandi di movimento tenuti premuti non passano al gioco finché non vengono rilasciati.
+- **Fumetto/nome**: durante l'interazione il nome sopra il personaggio è nascosto e il "…" prende il suo posto; con il dialogo aperto il "…" non c'è (il nome è nel pannello).
+
 ## Debito tecnico
 - **DT-1 — Validatore e condizioni `not`.** Il controllo delle missioni irraggiungibili considera ogni `{ not: … }` sempre soddisfacibile. Una missione bloccata solo da un `not` impossibile (per esempio `not` di un flag impostato all'avvio e mai spento) non viene segnalata. **Da risolvere prima della validazione definitiva della campagna** (analisi dei flag che possono restare spenti o essere spenti con `clearFlag`).
 - **DT-2 — Test Android reali mancanti.** Chiusura forzata, sospensione e riapertura sono verificate solo in simulazione e nel browser. Nessuna garanzia sulla perdita massima di dati finché non si prova su telefono (F1.7).
@@ -127,4 +139,7 @@ stato narrativo o nei salvataggi; nessuna modifica a `npcs.js` (abitanti anonimi
 - **DT-10 — Abitanti anonimi e personaggi non si evitano a vicenda (F1.3).** Per lasciare invariato il comportamento degli anonimi (`npcs.js` non modificato) le due popolazioni possono compenetrarsi tra loro.
 - **DT-11 — Prestazioni solo nel browser (F1.3).** Le misure comparative sono fatte con Chromium headless e grafica software; nessun dato su telefono reale fino a F1.7.
 - **DT-12 — Comparsa di riserva visibile (F1.3).** Se un personaggio viene inquadrato da vicino prima di essere apparso, dopo 3 s compare di colpo. Raro (caricamento o salto vicino a lui); da sostituire con una dissolvenza quando i materiali saranno per copia.
+- **DT-13 — Dialoghi: prova su telefono mancante (F1.4).** Tasto Indietro reale, latenza del tocco, leggibilità del pannello e margini dello schermo sono verificati solo nel browser (Indietro simulato chiamando `onBack`). Da provare in F1.7.
+- **DT-14 — Esc con il mouse bloccato (F1.4).** Su computer, con il puntatore bloccato, il primo Esc può essere consumato dal browser per sbloccarlo; potrebbe servire un secondo Esc per chiudere il dialogo (✕ ed E/Invio funzionano). Da verificare a mano su Chrome e Firefox.
+- **DT-15 — Blocco del movimento dopo una chiusura in volo (F1.4).** Il controllo "comandi rilasciati" gira solo a piedi: se il dialogo si chiude perché si sale sul drago, resta armato fino al ritorno a terra (blocca solo se i tasti sono ancora tenuti). Effetto trascurabile.
 

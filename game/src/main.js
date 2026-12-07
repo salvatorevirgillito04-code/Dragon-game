@@ -24,6 +24,7 @@ import { CONTENT_VERSION } from './story/content/version.js';
 import { resolveBoot } from './saveui.js';
 import { Characters } from './chars/manager.js';
 import { devCharsEnabled } from './chars/devflag.js';
+import { createDialogue } from './dialogue/index.js';
 
 // Versione dell'app: unica fonte VERSION_NAME di android/build.sh (iniettata da esbuild come __APP_VERSION__).
 // Eseguito senza build (browser, sviluppo) vale 'dev'.
@@ -120,14 +121,16 @@ function boot() {
   const villagers = new Villagers(scene, world.colliders, qName);
   // nel riflesso dell'acqua non servono: risparmio un secondo disegno di erba e personaggi
   world.reflectHide.push(...[grass.mesh, ground.rider, ground.pet, ...villagers.list.map((v) => v.group)].filter(Boolean));
-  let chars = null;
+  let chars = null, dialogue = null;
   if (DEV_CHARS) {
     const buildings = {};
     for (const b of CITY_BUILDINGS) { const c = world.colliders.find((k) => k.x === b.pos[0] && k.z === b.pos[2]); if (c) buildings[b.id] = c; }
     chars = new Characters({ scene, colliders: world.colliders, heightAt, region, village: WORLD.village, buildings, quality: qName, story: gs.story, dev: true, reflectHide: world.reflectHide });
     chars.attachInput({ canvas, input, talkButton: $('btn-talk') });
+    // motore dialoghi (F1.4): solo qui, dietro lo stesso interruttore; legge lo stato narrativo senza scriverlo
+    dialogue = createDialogue({ chars, panelEl: $('dlg'), canvas, getState: () => gs.story });
   }
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers, chars });
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers, chars, dialogue });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -165,7 +168,7 @@ function boot() {
   $('play').onclick = startGame;
   updateMountButton();
   // Hook per l'app Android: tasto Indietro e passaggio in background
-  game.onBack = () => { if (!game.running) return; if (ui.isOpen) ui.close(); else ui.open('diario'); };
+  game.onBack = () => { if (!game.running) return; if (game.dialogue?.back()) return; if (ui.isOpen) ui.close(); else ui.open('diario'); };
   game.onAppPause = () => { gs.s.pos = savePos(); gs.save(); audio.ctx?.suspend(); if (game.running && !ui.isOpen) ui.open('diario'); };
   $('newgame').onclick = () => {
     if (gs.s.completed.length && !confirm('Nuova partita? I progressi attuali verranno conservati in una copia di sicurezza, ripristinabile da Opzioni.')) return;
@@ -312,12 +315,15 @@ function loop(now) {
     const stats = gs.dragonStats;
     const before = flight.pos.clone();
     // Scendere / salire dal drago (G o pulsante)
-    if (input.wasPressed('KeyG')) toggleMount();
+    if (input.wasPressed('KeyG') && !game.dialogue?.active) toggleMount();
     let a = { pitch: 0, yaw: 0, boost: false, fire: false, up: false, brake: false };
     if (ground.phase === 'fly') { a = input.axes(dt); flight.update(dt, a, stats); }
     else if (ground.phase === 'landing') { input.axes(dt); ground.updateLanding(dt, flight); if (ground.walking) updateMountButton(); }
     else {
-      ground.update(dt, input.move(), flight);
+      const mv = input.move();
+      // dialogo aperto (e finché i comandi tenuti non vengono rilasciati): Arin resta fermo, la telecamera no
+      if (game.dialogue?.blocksMove(input)) { mv.x = 0; mv.y = 0; mv.run = false; }
+      ground.update(dt, mv, flight);
       if (ground.calling && ground.petPos.distanceTo(ground.pos) <= 7) { ground.mount(flight); onMounted(); }
     }
     gs.s.stats.distance += before.distanceTo(flight.pos);
@@ -382,7 +388,7 @@ function loop(now) {
   game.grass.update(dt, flight.pos, t);
   if (!game.paused) game.villagers.update(dt, flight.pos);
   if (game.chars) game.chars.update(dt, { player: game.ground.walking ? game.ground.pos : flight.pos, phase: game.ground.phase, camera,
-    uiOpen: game.ui?.isOpen, paused: game.paused, talkKey: input.wasPressed('KeyT'), isTouch });
+    uiOpen: game.ui?.isOpen, paused: game.paused, talkKey: input.wasPressed('KeyT') && !game.dialogue?.active, isTouch });
   particles.update(dt, renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
   if (game.running) ui.update(dt, flight, sf, qs.objective());
   input.endFrame();

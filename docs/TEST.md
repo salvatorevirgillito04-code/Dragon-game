@@ -5,8 +5,9 @@ Requisiti: Node 18+ (usato: 22). Per i test nel browser: Playwright **1.63.0** c
 
 | Comando | Cosa verifica |
 |---|---|
-| `npm test` · oppure `node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs' 'tests/chars/*.test.mjs'` | Motore narrativo, salvataggi e moduli puri dei personaggi (unitari, Node puro) |
+| `npm test` · oppure `node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs' 'tests/chars/*.test.mjs' 'tests/dialogue/*.test.mjs'` | Motore narrativo, salvataggi, moduli puri dei personaggi e dei dialoghi (unitari, Node puro) |
 | `npm run test:chars` · `node tests/browser/chars.cjs` | Personaggi principali (F1.3): interruttore, attività, navigazione, interazione touch, regioni, risorse, prestazioni comparative, screenshot |
+| `npm run test:dialogue` · `node tests/browser/dialogue.cjs` | Motore dialoghi (F1.4): apertura da T/PARLA/tocco, un gesto = un'azione, scorciatoie e conflitti, tutte le chiusure, input dopo la chiusura, fumetto/nome, interruttore spento, stato invariato (`ONLY=desk|touch|off`) |
 | `npm run test:saves` · `node tests/browser/saves.cjs` | Salvataggi nel browser con localStorage reale (B1–B8) |
 | `npm run test:quests` · `node tests/browser/quests.cjs` | Regressione: tutte le missioni giocabili, valori finali |
 | `npm run test:apk` · `node tests/browser/apk.cjs` | Asset dell'APK nel browser (profilo Pixel 7). Richiede prima `android/build.sh` |

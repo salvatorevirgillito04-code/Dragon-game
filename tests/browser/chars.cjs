@@ -84,48 +84,48 @@ const shot = async (p, name) => { const f = path.join(OUT, name); await p.screen
   }
   await p.evaluate(() => window.__t.restoreCam());
 
-  // ===== 3. Interazione (tastiera / PARLA) =====
+  // ===== 3. Interazione (tastiera / PARLA) — Dagna: interazione provvisoria F1.3 (Gunnar apre il dialogo pilota, F1.4) =====
   {
     const r = await p.evaluate(async () => {
       const t = window.__t, g = t.g, c = g.chars, out = {};
       const near = (id, dist = 4) => t.approach(id, dist, 0);
       const press = async () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyT' })); await t.wait(80); };
-      let a = await near('gunnar');
+      let a = await near('dagna');
       out.candidate = c.candidate; out.hint = c.hint;
-      // Arin di lato, così Gunnar deve girarsi
-      { const dx = g.ground.pos.x - a.pos.x, dz = g.ground.pos.z - a.pos.z; a.yaw = Math.atan2(dx, dz) + 1.6; } // Gunnar girato di lato
+      // Arin di lato, così Dagna deve girarsi
+      { const dx = g.ground.pos.x - a.pos.x, dz = g.ground.pos.z - a.pos.z; a.yaw = Math.atan2(dx, dz) + 1.6; } // Dagna girata di lato
       await t.wait(400);
       await press(); await t.wait(1200);
       const fy = Math.atan2(g.ground.pos.x - a.pos.x, g.ground.pos.z - a.pos.z);
       let d = fy - a.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
       out.start = { active: c.active, owner: a.brain.owner, bubble: c.bubble.visible, speed: +a.speed.toFixed(3), faceErr: +Math.abs(d).toFixed(3), state: a.state };
-      out.concurrent = c.startInteraction('dagna', 'button', t.ctx()); out.refusedBusy = c.metrics.refused['altra interazione in corso'] || 0;
+      out.concurrent = c.startInteraction('hakon', 'button', t.ctx()); out.refusedBusy = c.metrics.refused['altra interazione in corso'] || 0;
       await t.wait(2300);
       out.end = { active: c.active, owner: a.brain.owner, bubble: c.bubble.visible, last: c.lastEnd, phase: a.runner.phase };
       // annullamenti
-      const cancel = async (fn, wait = 500) => { await t.wait(800); await press(); await t.wait(200); const ok = c.active === 'gunnar'; await fn(); await t.wait(wait); return { started: ok, active: c.active, last: c.lastEnd, owner: a.brain.owner }; };
+      const cancel = async (fn, wait = 500) => { await t.wait(800); await press(); await t.wait(200); const ok = c.active === 'dagna'; await fn(); await t.wait(wait); return { started: ok, active: c.active, last: c.lastEnd, owner: a.brain.owner }; };
       out.away = await cancel(async () => { const dx = g.ground.pos.x - a.pos.x, dz = g.ground.pos.z - a.pos.z, L = Math.hypot(dx, dz); g.ground.pos.x = a.pos.x + dx / L * 12; g.ground.pos.z = a.pos.z + dz / L * 12; });
-      a = await near('gunnar');
+      a = await near('dagna');
       out.menu = await cancel(async () => { g.ui.open('diario'); }, 300); g.ui.close();
-      a = await near('gunnar');
+      a = await near('dagna');
       out.mount = await cancel(async () => { g.ground.mount(g.flight); }, 300);
-      a = await near('gunnar');
+      a = await near('dagna');
       out.scripted = await cancel(async () => { a.brain.claim('scripted'); }, 300);
       out.scriptedOwner = a.brain.owner; a.brain.release('scripted'); await t.wait(200); out.resumed = a.brain.owner;
-      a = await near('gunnar');
-      out.despawn = await cancel(async () => { c.despawn('gunnar'); }, 300);
-      c.refresh(); await t.wait(1500); out.respawned = !!t.actor('gunnar') && c.actors.size === 4;
+      a = await near('dagna');
+      out.despawn = await cancel(async () => { c.despawn('dagna'); }, 300);
+      c.refresh(); await t.wait(1500); out.respawned = !!t.actor('dagna') && c.actors.size === 4;
       // troppo lontano: niente candidato, richiesta rifiutata
-      a = await near('gunnar', 7.5); await t.wait(400);
+      a = await near('dagna', 7.5); await t.wait(400);
       const before = c.metrics.interactions, cand0 = c.candidate, d0 = +a.dist.toFixed(2); await press(); await t.wait(300);
       out.far = { candidate: cand0, dist: d0, started: c.metrics.interactions > before, active: c.active, refused: { ...c.metrics.refused } };
       // in volo
       t.fly(a.pos.x, a.pos.y + 6, a.pos.z); await t.wait(300);
-      const b2 = c.metrics.interactions; c.startInteraction('gunnar', 'button', t.ctx()); out.flyRefused = c.metrics.interactions === b2 && !!c.metrics.refused['non a piedi'];
+      const b2 = c.metrics.interactions; c.startInteraction('dagna', 'button', t.ctx()); out.flyRefused = c.metrics.interactions === b2 && !!c.metrics.refused['non a piedi'];
       return out;
     });
-    check('PARLA/T disponibile solo vicino (candidato, suggerimento PC)', r.candidate === 'gunnar' && /T/.test(r.hint), [r.candidate, r.hint]);
-    check('interazione avviata: si ferma, si gira verso Arin, fumetto "…"', r.start.active === 'gunnar' && r.start.owner === 'interact' && r.start.bubble && r.start.speed < 0.05 && r.start.faceErr < 0.15, r.start);
+    check('PARLA/T disponibile solo vicino (candidato, suggerimento PC)', r.candidate === 'dagna' && /T/.test(r.hint), [r.candidate, r.hint]);
+    check('interazione avviata: si ferma, si gira verso Arin, fumetto "…"', r.start.active === 'dagna' && r.start.owner === 'interact' && r.start.bubble && r.start.speed < 0.05 && r.start.faceErr < 0.15, r.start);
     check('una sola interazione alla volta', r.concurrent === false && r.refusedBusy >= 1, [r.concurrent, r.refusedBusy]);
     check('fine dopo 3 s e ripresa dell\'attività', r.end.active === null && r.end.owner === 'activity' && !r.end.bubble && r.end.last === 'concluso', r.end);
     check('annullata allontanandosi', r.away.started && r.away.active === null && r.away.last === 'troppo lontano' && r.away.owner === 'activity', r.away);

@@ -57,6 +57,20 @@
   body.onfoot #btn-fire, body.onfoot #btn-up, body.onfoot #btn-roll, body.onfoot #btn-brake { display: none; }
   #btn-talk { display: none; right: 24px; bottom: 210px; width: 72px; height: 72px; border-color: #9ad1ff; }
   body.onfoot.cantalk #btn-talk { display: grid; }
+  /* dialogo (F1.4): pannello in basso, leggibile, mai sopra joystick e pulsanti laterali */
+  #dlg { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: max(64px, env(safe-area-inset-bottom)); width: min(640px, 92vw); box-sizing: border-box; padding: 14px 18px 12px; border-radius: 12px; background: rgba(14,18,30,.9); border: 1px solid rgba(233,196,106,.55); color: #f4efe2; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #dlg.on { display: block; }
+  #dlg .dlg-name { font: 700 14px system-ui; color: #e9c46a; margin-bottom: 6px; padding-right: 40px; }
+  #dlg .dlg-name.arin { color: #9ad1ff; }
+  #dlg .dlg-text { font: 17px/1.4 Georgia, serif; min-height: 48px; }
+  #dlg .dlg-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  #dlg .dlg-choice { padding: 11px 14px; min-height: 22px; border-radius: 8px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25); font: 600 15px system-ui; }
+  #dlg .dlg-next { text-align: right; font: 600 13px system-ui; color: rgba(255,255,255,.7); margin-top: 6px; }
+  #dlg .dlg-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: grid; place-items: center; font: 700 18px system-ui; color: rgba(255,255,255,.8); }
+  body.dialog #hint, body.dialog #keys, body.dialog #btn-talk, body.dialog #btn-mount { display: none !important; }
+  body.dialog #joy { opacity: .35; }
+  body.dialog #br { visibility: hidden; } /* velocità e quota: inutili a piedi, sotto il pannello su touch */
+  body.touch #dlg { bottom: max(12px, env(safe-area-inset-bottom)); width: auto; left: calc(max(24px, env(safe-area-inset-left)) + 146px); right: calc(max(20px, env(safe-area-inset-right)) + 96px); transform: none; max-width: 640px; margin: 0 auto; }
   body.onfoot #cross { display: none; } body.onfoot #hint { top: 80%; }
   /* Pannelli */
   #panel { position: fixed; inset: 0; display: none; background: rgba(5,7,10,.6); z-index: 10; }
@@ -133,6 +147,7 @@
   <div id="br" class="card"><div class="big"><span id="spd">0</span> <small>km/h</small></div><div><span id="alt">0</span> <small>m quota</small></div><div id="region"></div></div>
   <div id="toasts"></div>
   <div id="hint"></div>
+  <div id="dlg" role="dialog" aria-live="polite"></div>
   <div id="keys">Mouse/WASD virata · <b>Shift</b> scatto · <b>Spazio</b> colpo d'ala · <b>Clic/F</b> soffio · <b>Q/E</b> avvitamento · <b>C</b> frena · <b>J</b> diario · <b>M</b> mappa · <b>B</b> città · <b>K</b> drago · <b>L</b> livelli · <b>G</b> scendi/sali dal drago · <b>Esc</b> menu</div>
 </div>
 

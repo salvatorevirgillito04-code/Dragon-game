@@ -49,7 +49,7 @@ export class Characters {
     const r = resolveSpots(buildings, (x, z) => this.nav.walkable(x, z));
     this.spots = r.spots; this.issues = [...r.issues];
     this.actors = new Map();
-    this.active = null; this.cool = 0; this.candidate = null; this.candT = 0; this.hint = ''; this.canTalk = false;
+    this.active = null; this.held = false; this.cool = 0; this.candidate = null; this.candT = 0; this.hint = ''; this.canTalk = false;
     this.pendingTap = null; this.pendingButton = false; this.lastEnd = ''; this.refreshT = 0; this.regionT = 0; this.playerRegion = '';
     this.gestures = { tap: 0, drag: 0, long: 0, multi: 0 };
     // punti d'aggancio per F1.4+ (dialoghi, missioni, scene): vuoti in F1.3, nessun effetto sul gioco
@@ -338,8 +338,9 @@ export class Characters {
       if (a.losT <= 0) { a.losT = 0.25; a.losOk = this.nav.los(this._eye(ctx.player), this._eye(a.pos)); }
       const why = a.brain.owner !== 'interact' ? 'priorità superiore' : this._check(a, ctx, TALK.keep, a.losOk);
       if (why) return this.endInteraction(why);
-      if (a.talkT >= TALK.dur) return this.endInteraction('concluso');
-      this.bubble.position.set(a.pos.x, a.pos.y + a.spec.height + 0.9, a.pos.z);
+      // con un dialogo aperto (held) la durata non scade: la chiusura spetta al dialogo o alle cause di sicurezza sopra
+      if (!this.held && a.talkT >= TALK.dur) return this.endInteraction('concluso');
+      this._bubbleAt(a);
     }
   }
 
@@ -357,6 +358,8 @@ export class Characters {
   startInteraction(id, source, ctx) {
     const refuse = (why) => { this.metrics.refused[why] = (this.metrics.refused[why] || 0) + 1; return false; };
     if (!id) return refuse('nessun personaggio');
+    // una sola interazione alla volta, anche con lo stesso personaggio (un nuovo tocco non la riavvia)
+    if (this.active) return refuse('altra interazione in corso');
     if (this.cool > 0) return refuse('attesa');
     const a = this.actors.get(id); if (!a) return refuse('assente');
     a.dist = a.pos.distanceTo(ctx.player);
@@ -364,19 +367,27 @@ export class Characters {
     if (why) return refuse(why);
     if (!a.brain.claim('interact', { source })) { a.brain.release('interact'); return refuse('non disponibile'); }
     this.active = id; a.talkT = 0; a.losT = 0.25; a.losOk = true; this.metrics.interactions++;
-    this.bubble.visible = true; this.bubble.position.set(a.pos.x, a.pos.y + a.spec.height + 0.9, a.pos.z);
     this._setCanTalk(false);
-    this.hooks.interactStart?.({ id, source });
+    // il nome si nasconde durante l'interazione: il "…" prende il suo posto (nessuna sovrapposizione)
+    if (a.label) a.label.visible = false;
+    // se un dialogo si apre (F1.4) l'interazione resta "trattenuta" finché il dialogo non si chiude, e il "…" non serve
+    this.held = false;
+    try { this.held = !!this.hooks.interactStart?.({ id, source }); } catch (e) { console.warn(e); }
+    this.bubble.visible = !this.held; this._bubbleAt(a);
     return true;
   }
 
   endInteraction(reason) {
-    const a = this.actors.get(this.active);
-    if (a) { a.brain.release('interact'); if (a.runner.phase === 'travel') a.path = null; }
-    this.active = null; this.bubble.visible = false; this.cool = TALK.cooldown; this.lastEnd = reason;
+    const id = this.active, a = this.actors.get(id);
+    if (a) { a.brain.release('interact'); if (a.runner.phase === 'travel') a.path = null; if (a.label) a.label.visible = true; }
+    this.active = null; this.held = false; this.bubble.visible = false; this.cool = TALK.cooldown; this.lastEnd = reason;
     this.metrics.ended[reason] = (this.metrics.ended[reason] || 0) + 1;
-    if (a) this.hooks.interactEnd?.({ id: a.id, reason });
+    // l'aggancio è chiamato anche se l'attore non c'è più: nessun dialogo resta orfano
+    if (id) this.hooks.interactEnd?.({ id, reason });
   }
+
+  // il "…" sta all'altezza dell'etichetta del nome (nascosta durante l'interazione)
+  _bubbleAt(a) { this.bubble.position.set(a.pos.x, a.pos.y + a.spec.height + 0.7, a.pos.z); }
 
   _setCanTalk(on) {
     if (on === this.canTalk) return;

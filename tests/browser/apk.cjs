@@ -40,8 +40,12 @@ if (!fs.existsSync(path.join(ROOT, 'www', 'index.html'))) { console.error('Asset
   await p2.waitForFunction(() => !document.getElementById('play').disabled || /Errore/.test(document.getElementById('loading').textContent), null, { timeout: 120000 });
   await p2.tap('#play'); await p2.waitForTimeout(800);
   const devChars = await p2.evaluate(() => window.__game.chars);
+  // F1.4: nemmeno il motore dialoghi né il pannello
+  const devDlg = await p2.evaluate(() => ({ dialogue: window.__game.dialogue, panel: document.getElementById('dlg')?.classList.contains('on') }));
+  console.log('dialoghi di prova nell\'APK con ?dev=chars:', devDlg.dialogue === null && !devDlg.panel ? 'spenti' : 'ACCESI');
   console.log('personaggi di prova nell\'APK con ?dev=chars:', devChars === null ? 'spenti' : 'ACCESI');
   if (devChars !== null) errs.push('interruttore dei personaggi acceso nell\'APK');
+  if (devDlg.dialogue !== null || devDlg.panel) errs.push('motore dialoghi acceso nell\'APK');
   console.log('errors:', errs.join(' | ') || 'none');
   await b.close();
   if (errs.length) process.exitCode = 1;
