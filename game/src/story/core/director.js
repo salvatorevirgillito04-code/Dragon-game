@@ -1,4 +1,4 @@
-// Director: ciclo di vita delle missioni nel nuovo motore. NON è ancora collegato al gioco (F1.5).
+// Director: ciclo di vita delle missioni nel nuovo motore. Dal F1.5 guida le missioni del gioco tramite questsys.js.
 // Ogni avanzamento passa da una transazione: stato narrativo, effetti, ledger e outbox delle ricompense
 // vengono consegnati insieme a port.commit(); lo stato viene adottato solo se il commit è accettato.
 import { Bus } from './bus.js';
@@ -11,8 +11,10 @@ import { missionScope } from './ids.js';
 import { capabilities } from './capabilities.js';
 
 export class Director {
-  constructor({ registry, port, state, now = () => Date.now() }) {
-    this.reg = registry; this.port = port; this.state = state; this.now = now;
+  // chain(draft) → id della missione da avviare NELLO STESSO commit di un completamento (quando non resta una
+  // missione attiva), oppure null. Completamento e avvio della successiva sono così un'unica transazione.
+  constructor({ registry, port, state, now = () => Date.now(), chain = null }) {
+    this.reg = registry; this.port = port; this.state = state; this.now = now; this.chain = chain;
     this.bus = new Bus(); this.ops = new OpTracker();
     this.phase = null; // fase del passo attivo (STEP_TRANSITIONS)
     this.live = null;  // { stepState } in memoria
@@ -39,7 +41,7 @@ export class Director {
     if (r && typeof r === 'object' && r.adopt) {
       // Il porto ha riconciliato una transazione ambigua già persistita: si adotta lo stato persistito.
       if (r.ok) { this.state = r.adopt; for (const e of res.events) this.bus.emit(e.type, e); return true; }
-      const snap = this._snapshotExit(); this.state = r.adopt; this._leave(snap); this.resume(); return false;
+      this.adopt(r.adopt); return false;
     }
     if (r !== true) return false;
     this.state = res.state;
@@ -59,11 +61,13 @@ export class Director {
   }
 
   // Missioni --------------------------------------------------------------------
-  start(id) {
+  // restart: true → avviare la missione già attiva la fa ripartire dal primo passo (stesso commit, come il motore storico)
+  start(id, { restart = false } = {}) {
     const m = this.reg.mission(id);
     if (!m) throw new Error(`Missione inesistente: ${id}`);
     if (!this.isPlayable(id)) return false;
-    assertTransition(MISSION_TRANSITIONS, this.status(id), 'active', id);
+    const st = this.status(id);
+    if (!(restart && st === 'active')) assertTransition(MISSION_TRANSITIONS, st, 'active', id);
     const prev = this.state.active;
     if (prev) assertTransition(MISSION_TRANSITIONS, 'active', 'available', prev.missionId);
     const first = m.steps[0].id, leaving = this._snapshotExit();
@@ -84,6 +88,58 @@ export class Director {
     if (!this._commit(`abandon:${a.missionId}`, (d, tx) => { d.active = null; tx.events.push({ type: 'missionAbandon', missionId: a.missionId }); })) return false;
     this._leave(leaving);
     return true;
+  }
+
+  // Missioni "sempre attive" (globalCompletion: uova, torri): completate dal gioco anche senza essere la missione
+  // attiva e anche prima dello sblocco, come nel motore storico. La missione attiva non cambia.
+  completeGlobal(id) {
+    const m = this.reg.mission(id);
+    if (!m?.globalCompletion) throw new Error(`Missione senza completamento globale: ${id}`);
+    if (this.state.active?.missionId === id) return false;
+    return this.completeMission(id);
+  }
+
+  // Completamento diretto (contratto storico di QuestSystem.complete): qualsiasi missione registrata e non ancora
+  // completata, attiva o no, anche bloccata o senza passi. Ricompensa una sola volta (completed + ledger), un solo
+  // commit. Se era la missione attiva, o se non c'era missione attiva, nello stesso commit parte la successiva (chain);
+  // se ne è attiva un'altra, quella resta com'è.
+  completeMission(id) {
+    const m = this.reg.mission(id);
+    if (!m) throw new Error(`Missione inesistente: ${id}`);
+    if (this.state.completed.includes(id)) return false;
+    const wasActive = this.state.active?.missionId === id, idle = !this.state.active;
+    if (wasActive) assertTransition(MISSION_TRANSITIONS, 'active', 'completed', id);
+    const leaving = wasActive ? this._snapshotExit() : null;
+    const ok = this._commit(`complete:${id}`, (d, tx) => {
+      if (d.active?.missionId === id) d.active = null;
+      d.completed.push(id);
+      this._apply(d, tx, m.onComplete, missionScope(id));
+      tx.events.push({ type: 'missionComplete', missionId: id, direct: true, ...(m.globalCompletion ? { global: true } : {}) });
+      if (!d.active) this._chain(d, tx);
+    });
+    if (!ok) return false;
+    if (wasActive) { this._leave(leaving); if (this.state.active) this._enterStep(); }
+    else if (idle && this.state.active && !this.phase) this._enterStep();
+    return true;
+  }
+
+  // Avvio concatenato (vedi chain): solo una missione giocabile, non completata e con i requisiti soddisfatti.
+  _chain(d, tx) {
+    const id = this.chain?.(d), m = id && this.reg.mission(id);
+    if (!m?.steps.length || d.completed.includes(id) || !evalCondition(m.requires, d)) return;
+    const first = m.steps[0].id;
+    d.active = { missionId: id, stepId: first, stepState: {}, checkpoint: { stepId: first, stepState: {} } };
+    this._apply(d, tx, m.onStart, missionScope(id));
+    tx.events.push({ type: 'missionStart', missionId: id, replaced: null, chained: true });
+  }
+
+  // Adozione di uno stato persistito da una transazione diversa da quella in corso (riconciliazione C1).
+  // DT-6: gli eventi narrativi vengono ricavati dalla differenza tra lo stato precedente e quello adottato
+  // (completamenti, cambio di missione o di passo, abbandono), marcati `adopted: true`, così il gioco non li perde.
+  adopt(story) {
+    const prev = this.state, snap = this._snapshotExit();
+    this.state = story; this._leave(snap); this.resume();
+    for (const e of diffEvents(prev, story)) this.bus.emit(e.type, e);
   }
 
   // Riprende la missione attiva dopo il caricamento (lo stato deve essere già riparato).
@@ -131,11 +187,12 @@ export class Director {
         d.active = null;
         this._apply(d, tx, m.onComplete, missionScope(m.id));
         tx.events.push({ type: 'missionComplete', missionId: m.id });
+        this._chain(d, tx);
       }
     });
     if (!ok) return false; // il passo resta in corso: riprova al prossimo aggiornamento
     this._leave(leaving);
-    if (next) this._enterStep();
+    if (this.state.active) this._enterStep();
     return true;
   }
 
@@ -187,4 +244,14 @@ export class Director {
     if (apply && !this._commit(`${kind}:${op.id}`, (d, tx) => apply(d, tx, result))) return { status: 'rejected', op };
     return { status: 'ok', op, result };
   }
+}
+
+// Eventi equivalenti al passaggio da `a` a `b` (stati narrativi), nell'ordine in cui il director li emetterebbe.
+export function diffEvents(a, b) {
+  const out = [], pa = a.active, na = b.active;
+  if (pa && pa.missionId === na?.missionId && pa.stepId !== na.stepId) out.push({ type: 'stepDone', missionId: pa.missionId, stepId: pa.stepId, next: na.stepId, adopted: true });
+  for (const id of b.completed) if (!a.completed.includes(id)) out.push({ type: 'missionComplete', missionId: id, adopted: true });
+  if (pa && pa.missionId !== na?.missionId && !b.completed.includes(pa.missionId)) out.push({ type: 'missionAbandon', missionId: pa.missionId, adopted: true });
+  if (na && na.missionId !== pa?.missionId) out.push({ type: 'missionStart', missionId: na.missionId, replaced: pa?.missionId || null, adopted: true });
+  return out;
 }

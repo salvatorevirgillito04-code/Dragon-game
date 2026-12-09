@@ -35,13 +35,16 @@ test('materiale giocabile storico conservato con id stabili (decisione B)', () =
   for (const id of withSteps) {
     const m = registry.mission(id);
     assert.equal(m.legacySteps.length, MAIN_QUESTS.concat(SIDE_QUESTS).find((q) => q.id === id).steps.length);
-    assert.deepEqual(m.steps, [], `${id} non deve essere attiva nel nuovo motore`);
+    // F1.5: gli stessi passi girano nel nuovo motore (stessi dati e id); solo il primo è un checkpoint
+    assert.deepEqual(m.steps.map(({ checkpoint, ...s }) => s), m.legacySteps, `${id}: passi uguali al materiale storico`);
+    assert.deepEqual(m.steps.map((s) => s.checkpoint !== false), m.steps.map((s, i) => i === 0));
   }
+  assert.equal(registry.missionList().filter((m) => m.steps.length).length, 9, 'solo le 9 missioni giocabili di oggi');
 });
 
 test('ricompense uguali a quelle assegnate oggi da questsys', () => {
   const q = MAIN_QUESTS.find((x) => x.id === 'm2.1'), r = registry.mission('m2.1').onComplete[0].reward;
-  assert.deepEqual(r, { xp: q.xp, coins: q.coins, dragonXp: q.dragonXp, materials: { legno: 27, ferro: 16, cristalli: 5 } });
+  assert.deepEqual(r, { xp: q.xp, coins: q.coins, dragonXp: q.dragonXp, label: q.title, materials: { legno: 27, ferro: 16, cristalli: 5 } });
 });
 
 test('versione schema e versione contenuti separate', () => {

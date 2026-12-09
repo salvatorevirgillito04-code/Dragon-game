@@ -1,8 +1,10 @@
 // Le 96 missioni esistenti (36 principali + 60 secondarie) convertite SOLO come metadati, con gli stessi id.
 // Fonte: data/quests.js (ancora usato dal gioco tramite questsys.js, invariato).
-// - steps: [] → nessuna missione è giocabile nel nuovo motore finché non viene progettata (F1.5+).
-// - legacySteps: il materiale giocabile di oggi, conservato con id stabili per il riuso narrativo (decisione B).
-// - Ricompense: le stesse che questsys.complete() assegna oggi, come effetto 'grant' con id stabile.
+// - F1.5: le 9 missioni giocabili di oggi girano nel nuovo motore con gli stessi passi (stessi dati, id stabili).
+//   Solo il primo passo è un checkpoint: al riavvio la missione riprende dall'inizio, come nel motore storico.
+//   Le altre 87 restano senza passi (non giocabili) finché non vengono progettate.
+// - legacySteps: il materiale giocabile originale, conservato con id stabili per il riuso narrativo (decisione B).
+// - Ricompense: le stesse che il motore storico assegnava, come effetto 'grant' con id stabile (label = motivo dei PE).
 import { MAIN_QUESTS, SIDE_QUESTS } from '../../../data/quests.js';
 
 // Id stabili dei passi storici (mai indici di array). Il validatore e i test controllano che il numero coincida.
@@ -21,7 +23,7 @@ export const LEGACY_STEP_IDS = {
 const legacyReward = (q) => ({
   id: 'ricompensa', type: 'grant',
   reward: {
-    xp: q.xp, coins: q.coins, dragonXp: q.dragonXp,
+    xp: q.xp, coins: q.coins, dragonXp: q.dragonXp, label: q.title,
     materials: { legno: 15 + q.act * 6, ferro: 8 + q.act * 4, cristalli: q.act >= 2 ? 3 + q.act : 0 },
   },
 });
@@ -29,11 +31,12 @@ const legacyReward = (q) => ({
 function convert(q, requires) {
   const ids = LEGACY_STEP_IDS[q.id];
   if (!!ids !== !!q.steps || (ids && ids.length !== q.steps.length)) throw new Error(`Passi storici non allineati per ${q.id}`);
+  const legacySteps = ids ? q.steps.map((s, i) => ({ id: ids[i], ...s })) : null;
   return {
     id: q.id, kind: q.kind, act: q.act, cat: q.cat || null, title: q.title, region: q.region, minutes: q.minutes, summary: q.summary,
-    requires, steps: [], onStart: [], onComplete: [legacyReward(q)],
+    requires, steps: legacySteps ? legacySteps.map((s, i) => (i ? { ...s, checkpoint: false } : { ...s })) : [], onStart: [], onComplete: [legacyReward(q)],
     ...(q.id === 's.uova' || q.id === 's.torri' ? { globalCompletion: true } : {}),
-    ...(ids ? { legacySteps: q.steps.map((s, i) => ({ id: ids[i], ...s })) } : {}),
+    ...(legacySteps ? { legacySteps } : {}),
   };
 }
 

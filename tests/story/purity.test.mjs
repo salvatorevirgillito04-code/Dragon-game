@@ -21,13 +21,15 @@ test('nessun file della storia importa three o moduli di gioco', () => {
   }
 });
 
-test('il gioco non raggiunge il director né l\'indice del nucleo (director non attivo)', () => {
-  const src = path.resolve(ROOT, '..'), seen = new Set(), stack = [path.join(src, 'main.js')];
+test('F1.5: il gioco raggiunge il director solo tramite l\'adattatore delle missioni (questsys → questcore)', () => {
+  const src = path.resolve(ROOT, '..'), seen = new Map(), stack = [[path.join(src, 'main.js'), null]];
   while (stack.length) {
-    const f = stack.pop(); if (seen.has(f)) continue; seen.add(f);
-    for (const i of imports(f)) if (i.startsWith('.')) stack.push(path.resolve(path.dirname(f), i));
+    const [f, from] = stack.pop(); if (seen.has(f)) continue; seen.set(f, from);
+    for (const i of imports(f)) if (i.startsWith('.')) stack.push([path.resolve(path.dirname(f), i), f]);
   }
-  const bad = [...seen].filter((f) => /story[\\/](index|core[\\/]director)\.js$/.test(f));
-  assert.deepEqual(bad, []);
+  const dir = [...seen.keys()].find((f) => /story[\\/]core[\\/]director\.js$/.test(f));
+  assert.ok(dir, 'il director è collegato');
+  const importers = [...seen.keys()].filter((f) => imports(f).some((i) => i.startsWith('.') && path.resolve(path.dirname(f), i) === dir));
+  assert.deepEqual(importers.map((f) => path.relative(src, f)).filter((f) => !f.startsWith('story')), ['questcore.js']);
   assert.ok(seen.has(path.join(src, 'save', 'saveManager.js')), 'il grafo degli import è stato percorso');
 });

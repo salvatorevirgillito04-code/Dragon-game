@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeDirector, run, basePack } from './helpers.mjs';
-import { serializeStory, deserializeStory } from '../../game/src/story/core/state.js';
+import { serializeStory, deserializeStory, createStoryState } from '../../game/src/story/core/state.js';
 import { repairStory } from '../../game/src/story/core/repair.js';
 import { Director } from '../../game/src/story/core/director.js';
 
@@ -189,4 +189,44 @@ test('lo stato salvato usa id e mai indici', () => {
   assert.equal(typeof a.stepId, 'string'); assert.equal(typeof a.checkpoint.stepId, 'string');
   assert.ok(!('stepIdx' in a) && !('stepIndex' in a));
   assert.ok(Object.keys(dir.state.ledger).every((k) => /#[a-z]/i.test(k)));
+});
+
+test('F1.5 dialogo saltato o interrotto dalla morte: nessun effetto, nessuna transazione, il passo continua', async () => {
+  const { dir, port } = makeDirector();
+  dir.start('q1');
+  // saltato: il dialogo si chiude senza scelte → il risultato dice "saltato" e l'applicazione non cambia nulla
+  const before = JSON.stringify(dir.state), n = port.commits.length;
+  const r1 = await dir.runOp('dialogue', async () => ({ skipped: true }), (d, tx, res) => { if (!res.skipped) d.flags['f.c'] = true; });
+  assert.equal(r1.status, 'ok'); assert.equal(dir.state.flags['f.c'], undefined);
+  assert.equal(JSON.stringify({ ...dir.state, rev: 0 }), JSON.stringify({ ...JSON.parse(before), rev: 0 }));
+  assert.equal(port.commits.length, n + 1, 'una transazione senza effetti (nessuna ricompensa)'); assert.deepEqual(port.commits.at(-1).outbox, []);
+  // morte durante il dialogo: il passo riparte e il risultato arrivato dopo è scartato
+  let release; const gate = new Promise((r) => { release = r; });
+  const p = dir.runOp('dialogue', () => gate, (d) => { d.flags['f.c'] = true; });
+  assert.ok(dir.playerDown());
+  release({ scelta: 'x' });
+  assert.equal((await p).status, 'stale'); assert.equal(dir.state.flags['f.c'], undefined);
+  run(dir, 5); assert.ok(dir.state.completed.includes('q1'), 'il passo prosegue normalmente');
+});
+
+test('F1.5 DT-6: adozione di uno stato di un\'altra transazione → eventi ricavati dalla differenza', () => {
+  const { dir } = makeDirector();
+  const seen = []; for (const ev of ['stepDone', 'missionComplete', 'missionStart', 'missionAbandon']) dir.bus.on(ev, (e) => seen.push([ev, e.missionId, !!e.adopted]));
+  dir.start('q1'); seen.length = 0;
+  const other = structuredClone(dir.state); other.completed.push('q1');
+  other.active = { missionId: 'q2', stepId: 'solo', stepState: {}, checkpoint: { stepId: 'solo', stepState: {} } };
+  dir.adopt(other);
+  assert.deepEqual(seen, [['missionComplete', 'q1', true], ['missionStart', 'q2', true]]);
+  assert.equal(dir.phase, 'run'); assert.equal(dir.activeStep().id, 'solo');
+  seen.length = 0; const ab = structuredClone(dir.state); ab.active = null; dir.adopt(ab);
+  assert.deepEqual(seen, [['missionAbandon', 'q2', true]]); assert.equal(dir.phase, null);
+});
+
+test('F1.5 completamento e avvio della successiva nello stesso commit (chain)', () => {
+  const { registry } = makeDirector(); const port = { commits: [], commit(r) { this.commits.push(r); return true; } };
+  const dir = new Director({ registry, port, state: createStoryState({ contentVersion: 't' }), now: () => 1, chain: (d) => (d.completed.includes('q2') ? null : 'q2') });
+  dir.start('q1'); run(dir, 5);
+  const c = port.commits.find((x) => x.reason === 'complete:q1');
+  assert.deepEqual(c.story.completed, ['q1']); assert.equal(c.story.active.missionId, 'q2', 'stesso documento');
+  assert.equal(dir.phase, 'run'); run(dir, 2); assert.ok(dir.state.completed.includes('q2')); assert.equal(dir.state.active, null);
 });
