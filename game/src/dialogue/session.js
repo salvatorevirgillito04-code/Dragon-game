@@ -10,8 +10,10 @@ const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'Arro
 export class DialogueSession {
   // resolve(charId) -> dialogo | null; name(speakerId) -> nome mostrato; getState() -> stato narrativo (solo lettura)
   // onEnd(reason): chiamato una volta quando la sessione si chiude da sola (non quando la chiude il gestore dei personaggi)
-  constructor({ resolve, name, getState, panel, onEnd = null, now = () => performance.now() }) {
-    Object.assign(this, { resolve, name, getState, panel, onEnd, now });
+  // F1.6 — onOpen({ charId, dialogueId }) / onClose({ charId, dialogueId, reason }): notifiche di sola lettura per il
+  // passo "Parla" del laboratorio di prova; reason 'finito' = conclusione normale (ultima battuta o scelta finale).
+  constructor({ resolve, name, getState, panel, onEnd = null, onOpen = null, onClose = null, now = () => performance.now() }) {
+    Object.assign(this, { resolve, name, getState, panel, onEnd, onOpen, onClose, now });
     this.active = null;          // { charId, runner, openedAt }
     this.moveLatch = false;      // dopo la chiusura il movimento riprende solo dopo aver rilasciato i comandi
     this.log = [];               // cronologia per i test: { t, kind, ... }
@@ -31,6 +33,7 @@ export class DialogueSession {
     this.active = { charId, runner, openedAt: this.now() };
     this.metrics.opened++; this._push('open', { charId, node: runner.nodeId });
     this._render();
+    try { this.onOpen?.({ charId, dialogueId: d.id }); } catch (e) { console.warn(e); }
     return true;
   }
 
@@ -76,6 +79,7 @@ export class DialogueSession {
     this.metrics.closed[reason] = (this.metrics.closed[reason] || 0) + 1;
     this._push('close', { reason, charId: a.charId, fromOwner });
     try { this.panel?.hide(); } catch (e) { console.warn(e); }
+    try { this.onClose?.({ charId: a.charId, dialogueId: a.runner.d.id, reason }); } catch (e) { console.warn(e); }
     if (!fromOwner) this.onEnd?.(reason, a.charId);
     return true;
   }

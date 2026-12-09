@@ -7,7 +7,7 @@ import { Input } from './input.js';
 import { Particles } from './particles.js';
 import { GameAudio } from './audio.js';
 import { GameState } from './state.js';
-import { QuestSystem } from './questsys.js';
+import { QuestSystem, MarkerView } from './questsys.js';
 import { City } from './city.js';
 import { Ground } from './ground.js';
 import { Grass } from './grass.js';
@@ -25,6 +25,9 @@ import { resolveBoot } from './saveui.js';
 import { Characters } from './chars/manager.js';
 import { devCharsEnabled } from './chars/devflag.js';
 import { createDialogue } from './dialogue/index.js';
+import { Lab } from './devlab/lab.js';
+import { createTalkLog } from './devlab/talklog.js';
+import { prefixedStorage } from './devlab/storage.js';
 
 // Versione dell'app: unica fonte VERSION_NAME di android/build.sh (iniettata da esbuild come __APP_VERSION__).
 // Eseguito senza build (browser, sviluppo) vale 'dev'.
@@ -121,16 +124,20 @@ function boot() {
   const villagers = new Villagers(scene, world.colliders, qName);
   // nel riflesso dell'acqua non servono: risparmio un secondo disegno di erba e personaggi
   world.reflectHide.push(...[grass.mesh, ground.rider, ground.pet, ...villagers.list.map((v) => v.group)].filter(Boolean));
-  let chars = null, dialogue = null;
+  let chars = null, dialogue = null, lab = null;
   if (DEV_CHARS) {
     const buildings = {};
     for (const b of CITY_BUILDINGS) { const c = world.colliders.find((k) => k.x === b.pos[0] && k.z === b.pos[2]); if (c) buildings[b.id] = c; }
     chars = new Characters({ scene, colliders: world.colliders, heightAt, region, village: WORLD.village, buildings, quality: qName, story: gs.story, dev: true, reflectHide: world.reflectHide });
     chars.attachInput({ canvas, input, talkButton: $('btn-talk') });
     // motore dialoghi (F1.4): solo qui, dietro lo stesso interruttore; legge lo stato narrativo senza scriverlo
-    dialogue = createDialogue({ chars, panelEl: $('dlg'), canvas, getState: () => gs.story });
+    // laboratorio F1.6: missione tecnica con il passo "Parla", registro e salvataggi di prova isolati (prefisso)
+    const talkLog = createTalkLog();
+    dialogue = createDialogue({ chars, panelEl: $('dlg'), canvas, getState: () => gs.story, talk: talkLog });
+    lab = new Lab({ storage: prefixedStorage(browserStorage()), h: heightAt, talkLog, view: new MarkerView(scene), app: APP_VERSION, retryMs: 1000,
+      hooks: { toast: (t, x, k) => game.ui?.toast(t, x, k), sound: (n) => game.audio?.[n]?.() } });
   }
-  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers, chars, dialogue });
+  Object.assign(game, { world, gs, input, audio, dragon, flight, chase, particles, city, ground, grass, villagers, chars, dialogue, lab });
   const qs = new QuestSystem(scene, world, gs, {
     toast: (t, x, k) => ui.toast(t, x, k), sound: (n) => audio[n]?.(), egg: onEgg,
     ring: (p) => particles.burst(new THREE.Vector3(...p), 30, { color: new THREE.Color(1, 0.85, 0.4), speed: 25, size: 3, life: 0.7 }),
@@ -163,6 +170,7 @@ function boot() {
     $('title').classList.add('off'); $('hud').classList.add('on');
     if (isTouch) $('touch').classList.add('on'); else canvas.requestPointerLock?.();
     audio.start(); game.running = true; game.paused = false;
+    game.lab?.start();
     if (!gs.s.completed.length && gs.s.active === 'm1.1') ui.toast('Atto I — Ali nella Tempesta', 'Brace ti ha accettato. Segui gli anelli di luce attorno al faro.', 'quest');
   };
   $('play').onclick = startGame;
@@ -350,6 +358,7 @@ function loop(now) {
       ui.toast('Brace è caduto!', 'Vi siete risvegliati al faro di Corvaldo.', 'fail'); audio.fail();
       flight.pos.set(WORLD.village.x + 40, 120, WORLD.village.z - 260); flight.speed = 50; flight.pitch = 0; flight.hp = stats.hp; flight.stamina = stats.stamina; chase.init = false;
       if (qs.quest) qs.beginStep();
+      game.lab?.playerDown();
     }
     // Scoperta delle regioni
     regionCd -= dt;
@@ -368,6 +377,7 @@ function loop(now) {
     }
     updateCombat(dt, t);
     qs.update(dt, flight.pos);
+    if (game.lab && game.running) game.lab.update(dt, game.ground.walking ? game.ground.pos : flight.pos);
   }
   const onFoot = game.ground.walking;
   dragon.group.visible = !onFoot;

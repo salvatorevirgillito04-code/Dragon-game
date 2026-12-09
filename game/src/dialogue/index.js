@@ -8,13 +8,15 @@ import { CHARACTERS } from '../story/content/characters.js';
 
 const NAMES = Object.fromEntries(CHARACTERS.map((c) => [c.id, c.name]));
 
-export function createDialogue({ chars, panelEl, canvas, getState, dev = true }) {
+// talk (facoltativo, F1.6): { opened(info), closed(info) } — registro di sola lettura del laboratorio di prova
+export function createDialogue({ chars, panelEl, canvas, getState, dev = true, talk = null }) {
   let session = null;
   const panel = new DialoguePanel(panelEl, (kind, o) => session.action(kind, o));
   session = new DialogueSession({
     resolve: (id) => { const d = PILOT_BY_CHARACTER[id]; return d ? pilotDialogue(d) : null; },
     name: (id) => (id === 'arin' || !dev ? NAMES[id] || id : `[prova] ${NAMES[id] || id}`),
     getState, panel,
+    onOpen: talk ? (i) => talk.opened(i) : null, onClose: talk ? (i) => talk.closed(i) : null,
     // la sessione si chiude da sola (fine, ✕, Esc, Indietro, focus perso): rilascia l'interazione del personaggio
     onEnd: (reason, charId) => { if (chars.active === charId) chars.endInteraction(`dialogo: ${reason}`); },
   });

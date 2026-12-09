@@ -46,6 +46,10 @@ if (!fs.existsSync(path.join(ROOT, 'www', 'index.html'))) { console.error('Asset
   console.log('personaggi di prova nell\'APK con ?dev=chars:', devChars === null ? 'spenti' : 'ACCESI');
   if (devChars !== null) errs.push('interruttore dei personaggi acceso nell\'APK');
   if (devDlg.dialogue !== null || devDlg.panel) errs.push('motore dialoghi acceso nell\'APK');
+  // F1.6: nemmeno il laboratorio (missione tecnica, passo Parla) né il suo archivio
+  const devLab = await p2.evaluate(() => ({ lab: window.__game.lab, keys: Object.keys(localStorage).filter((k) => k.startsWith('vaelmar-lab-f1.6/')) }));
+  console.log('laboratorio F1.6 nell\'APK con ?dev=chars:', devLab.lab === null && !devLab.keys.length ? 'spento' : 'ACCESO');
+  if (devLab.lab !== null || devLab.keys.length) errs.push('laboratorio F1.6 acceso nell\'APK');
   console.log('errors:', errs.join(' | ') || 'none');
   await b.close();
   if (errs.length) process.exitCode = 1;

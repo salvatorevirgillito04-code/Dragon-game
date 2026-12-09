@@ -171,7 +171,8 @@ const DHELP = () => {
     // stato narrativo e salvataggi
     const fin = await p.evaluate(() => ({ story: window.__t.story(), keys: [...window.__keys].sort() }));
     check('il dialogo non scrive nello stato narrativo', fin.story === story0, fin.story === story0 ? 'uguale' : { story0, now: fin.story });
-    check('nessuna chiave di salvataggio nuova', fin.keys.every((k) => SAVE_KEYS.includes(k)), fin.keys);
+    // F1.6: in modalità prova il laboratorio ha il SUO archivio (prefisso vaelmar-lab-f1.6/); nessun'altra chiave nuova
+    check('nessuna chiave di salvataggio nuova (oltre all\'archivio isolato del laboratorio)', fin.keys.every((k) => SAVE_KEYS.includes(k) || k.startsWith('vaelmar-lab-f1.6/')), fin.keys);
     check('computer: nessun errore JS', p.errs.length === 0, p.errs);
     await p.context().close();
   }

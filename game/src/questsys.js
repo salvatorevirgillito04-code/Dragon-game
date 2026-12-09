@@ -8,7 +8,8 @@ const beaconGeo = new THREE.CylinderGeometry(6, 6, 1, 16, 1, true);
 const crystalGeo = new THREE.OctahedronGeometry(2.4);
 
 // Segnalini richiesti dai passi tramite port.marker: anelli, colonna di luce, cristalli (stesso aspetto di prima)
-class MarkerView {
+// (esportato per il laboratorio di prova F1.6, che usa una propria istanza)
+export class MarkerView {
   constructor(scene) {
     this.group = new THREE.Group(); scene.add(this.group);
     this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.95 });

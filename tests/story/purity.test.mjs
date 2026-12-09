@@ -31,5 +31,9 @@ test('F1.5: il gioco raggiunge il director solo tramite l\'adattatore delle miss
   assert.ok(dir, 'il director è collegato');
   const importers = [...seen.keys()].filter((f) => imports(f).some((i) => i.startsWith('.') && path.resolve(path.dirname(f), i) === dir));
   assert.deepEqual(importers.map((f) => path.relative(src, f)).filter((f) => !f.startsWith('story')), ['questcore.js']);
+  // F1.6: anche story/index.js (che riesporta il director) conta: fuori da story/ solo l'adattatore e il laboratorio di prova
+  const idx = path.join(src, 'story', 'index.js');
+  const viaIndex = [...seen.keys()].filter((f) => imports(f).some((i) => i.startsWith('.') && path.resolve(path.dirname(f), i) === idx));
+  assert.deepEqual(viaIndex.map((f) => path.relative(src, f)).filter((f) => !f.startsWith('story')).sort(), ['devlab/lab.js', 'questcore.js']);
   assert.ok(seen.has(path.join(src, 'save', 'saveManager.js')), 'il grafo degli import è stato percorso');
 });
