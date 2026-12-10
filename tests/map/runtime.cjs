@@ -19,7 +19,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   await p.goto('http://game.local/index.html');
   await p.waitForFunction(() => !document.getElementById('play').disabled || /Errore/.test(document.getElementById('loading').textContent), null, { timeout: 180000 });
   const before = await p.evaluate(() => { const g = window.__game; return { x: g.flight.pos.x, y: g.flight.pos.y, z: g.flight.pos.z, phase: g.ground.phase, saved: g.gs.s.pos }; });
-  await p.click('#play'); await p.waitForTimeout(300);
+  await p.click('#play', { timeout: 300000 }); await p.waitForTimeout(300); // grafica software: il primo fotogramma può superare i 30 s
   const start = await p.evaluate(() => { const g = window.__game; return { x: g.flight.pos.x, y: g.flight.pos.y, z: g.flight.pos.z, phase: g.ground.phase, walking: g.ground.walking }; });
   const S = BASE.partenza_risveglio_sorgente;
   check('partita nuova: nessuna posizione salvata', before.saved === null, before.saved);

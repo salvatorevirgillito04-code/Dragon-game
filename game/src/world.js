@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { heightAt, riverX, WORLD } from './terrain.js';
 import { createNoise2D, mulberry32, smoothstep } from './noise.js';
+import { createTerrain } from './terrainMesh.js';
 import { Reflector } from '../vendor/addons/Reflector.js';
 import { swapIn } from './models.js';
 import { FLOATING_ISLANDS, ISLAND_TOP, GALLEON, TOWERS, EGGS } from './data/layout.js';
@@ -65,63 +66,17 @@ export function buildWorld(scene, quality = 1, opts = { reflect: true, reflectRe
   world.skyMat = skyMat;
   world.updaters.push((dt, cam) => sky.position.copy(cam.position));
 
-  // --- Terreno -----------------------------------------------------------
-  const seg = quality > 0.7 ? 360 : 220;
-  const tg = new THREE.PlaneGeometry(WORLD.size, WORLD.size, seg, seg);
-  tg.rotateX(-Math.PI / 2);
-  const pos = tg.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
-  tg.computeVertexNormals();
-  const nrm = tg.attributes.normal;
-  const cols = new Float32Array(pos.count * 3);
-  const splat = new Float32Array(pos.count * 3); // sabbia, ghiaia, neve
-  const cn = createNoise2D(5);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ny = nrm.getY(i);
-    const v = cn(x * 0.01, z * 0.01) * 0.5 + 0.5;
-    const dv = Math.hypot(x - WORLD.volcano.x, z - WORLD.volcano.z);
-    const dr = Math.abs(x - riverX(z));
-    const big = cn(x * 0.0011 + 40, z * 0.0011) * 0.5 + 0.5; // macchie di prato, brughiera, bosco
-    if (y < 2.5) { c.setRGB(0.72, 0.67, 0.5); splat[i * 3] = 1; }
-    else {
-      c.setRGB(0.24 + v * 0.07, 0.40 + v * 0.09, 0.16);
-      c.lerp(new THREE.Color(0.47, 0.5, 0.24), smoothstep(0.62, 0.85, big) * 0.7);   // prati dorati
-      c.lerp(new THREE.Color(0.12, 0.24, 0.12), smoothstep(0.35, 0.12, big) * 0.6);  // sottobosco scuro
-      if (x > 300 && z > -1800) c.lerp(new THREE.Color(0.42, 0.36, 0.26), smoothstep(0.5, 0.8, big) * 0.45); // brughiere
-    }
-    if (x < 300 && y > 3) c.lerp(new THREE.Color(0.17, 0.3, 0.14), 0.5); // Selvafonda più scura
-    if (z > WORLD.riverStart && dr < 75 && y > -8 && y < 20) { c.setRGB(0.55 + v * 0.08, 0.53 + v * 0.06, 0.47); splat[i * 3 + 1] = 1; } // ghiaia
-    if (ny < 0.78) c.lerp(new THREE.Color(0.43, 0.41, 0.39), smoothstep(0.78, 0.6, ny));
-    if (y > 330 + v * 90 && ny > 0.55) { c.setRGB(0.93, 0.95, 0.98); splat[i * 3 + 2] = 1; }
-    if (dv < WORLD.volcano.r) {
-      const t = smoothstep(WORLD.volcano.r, WORLD.volcano.r * 0.7, dv);
-      c.lerp(new THREE.Color(0.16, 0.14, 0.13), t);
-      if (dv < 200 && y > 300) c.setRGB(0.55, 0.18, 0.06);
-    }
-    if (y < -3) { c.setRGB(0.32, 0.34, 0.3); splat[i * 3] = 1; splat[i * 3 + 1] = 0; }
-    cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
-  }
-  tg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  tg.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
+  // --- Terreno a tessere (P1) ---------------------------------------------
+  // 16×16 tessere da 500 m con 3 livelli di dettaglio e bordi abbassati (terrainTiles.js, terrainMesh.js).
+  // Le quote vengono sempre da heightAt: geografia, collisioni e misure invariate. Passo del LOD 0: 20,8 m in qualità
+  // alta (prima 22,2 m), 31,3 m in media e bassa (prima 36,4 m).
   const terrainMat = makeTerrainMaterial(loadTex);
-  // Diviso in riquadri che condividono gli stessi vertici: si disegnano solo quelli inquadrati
-  // (prima l'intero terreno veniva disegnato sempre, anche alle spalle della telecamera).
-  const terrain = new THREE.Group();
-  const T = 8, rowV = seg + 1, idx = tg.index.array;
-  for (let ty = 0; ty < T; ty++) for (let tx = 0; tx < T; tx++) {
-    const y0 = Math.floor(seg * ty / T), y1 = Math.floor(seg * (ty + 1) / T), x0 = Math.floor(seg * tx / T), x1 = Math.floor(seg * (tx + 1) / T);
-    const ix = [], box = new THREE.Box3(), v = new THREE.Vector3();
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const q = (y * seg + x) * 6; for (let k = 0; k < 6; k++) ix.push(idx[q + k]);
-    }
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) box.expandByPoint(v.fromBufferAttribute(pos, y * rowV + x));
-    const g = new THREE.BufferGeometry();
-    for (const k in tg.attributes) g.setAttribute(k, tg.attributes[k]);
-    g.setIndex(ix); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, terrainMat); m.receiveShadow = true; terrain.add(m);
-  }
+  const tiled = createTerrain(terrainMat, quality > 0.7 ? 24 : 16);
+  const terrain = tiled.group;
   scene.add(terrain);
+  world.terrainStats = tiled.stats;
+  world.updaters.push((dt, cam) => tiled.update(cam.position));
+  const c = new THREE.Color(); // colore di lavoro riusato più avanti (alberi)
 
   // --- Acqua: riflesso a specchio (cielo, isole, nuvole) come nel lago del video ---
   const waterUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {

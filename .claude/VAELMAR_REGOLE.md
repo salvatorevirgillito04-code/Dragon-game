@@ -5,7 +5,7 @@ Valgono per ogni agente in `.claude/agents/` e per ogni skill `vaelmar-*`.
 ## Autorizzazioni (stato al 10/12/2026)
 - 45 decisioni approvate (M1.1–M1.12, M2.1–M2.8, M2-T1–T5, M2-R1–R5, M2-F1–F3, M2-D1–D2, M2-S1–S10): vincolanti. Registro completo: `.claude/DECISIONI.md` (contenuto, opzione e fonte di ciascuna; quote e superfici sono obiettivi, non misure). Piano originale: `.claude/PIANO_P1-P13.md`.
 - M2-T4 vieta i backup del progetto, non le protezioni automatiche dei salvataggi dei giocatori (`game/src/save/`): mantenerle integralmente.
-- **Implementazione del gioco: NON autorizzata** (né mappa, né draghi, né missioni, né salvataggi, né asset).
+- **Implementazione:** autorizzata solo la fase **P1 — terreno a tessere** (10/12/2026) e l'allineamento di CLAUDE.md. P2–P13 restano NON autorizzate (né mappa, né draghi, né missioni, né salvataggi, né asset).
 - Si fa solo analisi e progettazione, finché l'utente non dà un via libera esplicito per una fase.
 - Vietati senza un permesso esplicito, dato nel messaggio corrente: commit, push, merge, pubblicazioni, backup, nuove build o APK, installazioni sul telefono, spese, crediti a pagamento, rigenerazione di `tests/map/baseline.json` (`measure.mjs --write`).
 - Budget aggiuntivo: 0 €. Solo strumenti gratuiti.

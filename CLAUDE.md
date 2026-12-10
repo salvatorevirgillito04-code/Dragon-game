@@ -11,4 +11,4 @@ Senza aspettare che l'utente li nomini, usa ogni volta che il compito lo richied
 Scrivi in una riga quali stai usando. Chiedi conferma solo prima di azioni che costano denaro o crediti, che pubblicano o che eliminano qualcosa.
 
 ## Ramo
-Sviluppo su `claude/rpg-open-world-dragon-game-adb1q4`.
+Sviluppo su `claude/nifty-carson-umozub`.

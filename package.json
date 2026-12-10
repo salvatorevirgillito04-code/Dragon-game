@@ -3,7 +3,7 @@
   "private": true,
   "description": "Vaelmar – Il patto delle ali: script di test (nessuna dipendenza di esecuzione)",
   "scripts": {
-    "test": "node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs' 'tests/chars/*.test.mjs' 'tests/dialogue/*.test.mjs' 'tests/quests/*.test.mjs' 'tests/devlab/*.test.mjs'",
+    "test": "node --test 'tests/story/*.test.mjs' 'tests/save/*.test.mjs' 'tests/chars/*.test.mjs' 'tests/dialogue/*.test.mjs' 'tests/quests/*.test.mjs' 'tests/devlab/*.test.mjs' 'tests/terrain/*.test.mjs'",
     "test:chars": "node tests/browser/chars.cjs",
     "test:dialogue": "node tests/browser/dialogue.cjs",
     "test:chars-perf": "node tests/browser/chars-perf.cjs",
