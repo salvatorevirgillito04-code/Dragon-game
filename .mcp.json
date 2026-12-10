@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated", "--no-sandbox", "--executable-path", "/opt/pw-browsers/chromium", "--output-dir", "/tmp/vaelmar-playwright-mcp"]
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@1.16.0", "--headless", "--isolated", "--executablePath", "/opt/pw-browsers/chromium", "--chromeArg=--no-sandbox", "--no-usage-statistics"]
+    }
+  }
+}
