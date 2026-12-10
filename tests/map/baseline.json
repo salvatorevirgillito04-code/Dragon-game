@@ -1,0 +1,744 @@
+{
+ "nota": "Istantanea della mappa attuale. Tempi = stime in linea d'aria. Non è un collaudo Android.",
+ "risoluzione": {
+  "griglia_m": 50,
+  "griglia_fine_m": 25,
+  "margine_terra_km2": {
+   "Brughiere di Vento": 0,
+   "Corvaldo": 0.01,
+   "Mare di Cenere": 0,
+   "Picchi di Gelo": 0,
+   "Selvafonda": 0.04,
+   "Specchio di Nebbia": 0.01
+  },
+  "quote_griglia_m": 100
+ },
+ "mondo": {
+  "lato_m": 8000,
+  "acqua": 0,
+  "mare_di_nubi": 950,
+  "confine_volo_raggio_m": 4600,
+  "terra_estensione_m": {
+   "N": 3575,
+   "S": 3300,
+   "E": 3525,
+   "O": 3350
+  },
+  "villaggio": {
+   "x": -2300,
+   "z": 2050,
+   "h": 22,
+   "r": 520
+  },
+  "lago": {
+   "x": 1500,
+   "z": -150,
+   "r": 1250
+  },
+  "vulcano": {
+   "x": 2750,
+   "z": 2900,
+   "r": 1000
+  }
+ },
+ "aree": {
+  "totalKm2": 64,
+  "landKm2": 36.4,
+  "regions": {
+   "Brughiere di Vento": {
+    "km2": 11.1,
+    "landKm2": 7
+   },
+   "Corvaldo": {
+    "km2": 2.6,
+    "landKm2": 2
+   },
+   "Mare di Cenere": {
+    "km2": 4.4,
+    "landKm2": 2.4
+   },
+   "Picchi di Gelo": {
+    "km2": 16,
+    "landKm2": 6.1
+   },
+   "Selvafonda": {
+    "km2": 22.9,
+    "landKm2": 14.9
+   },
+   "Specchio di Nebbia": {
+    "km2": 7.1,
+    "landKm2": 4
+   }
+  }
+ },
+ "quote_terra": {
+  "Brughiere di Vento": {
+   "mediana": 114,
+   "max": 299
+  },
+  "Corvaldo": {
+   "mediana": 85,
+   "max": 152
+  },
+  "Mare di Cenere": {
+   "mediana": 91,
+   "max": 402
+  },
+  "Picchi di Gelo": {
+   "mediana": 262,
+   "max": 846
+  },
+  "Selvafonda": {
+   "mediana": 91,
+   "max": 341
+  },
+  "Specchio di Nebbia": {
+   "mediana": 105,
+   "max": 216
+  }
+ },
+ "velocita_dichiarate": {
+  "walk": 2.7,
+  "run": 8.5,
+  "cruise": 52,
+  "boost": 115,
+  "max": 195
+ },
+ "punti": {
+  "villaggio": {
+   "x": -2300,
+   "z": 2050,
+   "terreno": 22,
+   "regione": "Corvaldo"
+  },
+  "faro": {
+   "x": -2360,
+   "z": 2570,
+   "terreno": -30,
+   "regione": "Corvaldo"
+  },
+  "partenza": {
+   "x": -2260,
+   "z": 1790,
+   "terreno": 22,
+   "regione": "Corvaldo"
+  },
+  "risveglio": {
+   "x": -2260,
+   "z": 1790,
+   "terreno": 22,
+   "regione": "Corvaldo"
+  },
+  "fiume_alla_latitudine_del_villaggio": {
+   "x": -789,
+   "z": 2050,
+   "terreno": -5,
+   "regione": "Selvafonda"
+  },
+  "sorgente_m1_2": {
+   "x": -847,
+   "z": -1400,
+   "terreno": -5,
+   "regione": "Selvafonda"
+  },
+  "foce_fiume": {
+   "x": -1022,
+   "z": 3400,
+   "terreno": -5,
+   "regione": "Selvafonda"
+  },
+  "rocca_sospesa": {
+   "x": 1500,
+   "z": -150,
+   "terreno": -28,
+   "regione": "Specchio di Nebbia"
+  },
+  "galeone": {
+   "x": 1150,
+   "z": 300,
+   "terreno": -28,
+   "regione": "Specchio di Nebbia"
+  },
+  "vulcano": {
+   "x": 2750,
+   "z": 2900,
+   "terreno": 361.8,
+   "regione": "Mare di Cenere"
+  }
+ },
+ "tratte": {
+  "villaggio→faro": {
+   "metri": 523,
+   "stima_s": {
+    "piedi": 193.9,
+    "corsa": 61.6,
+    "crociera": 10.1,
+    "scatto": 4.6
+   }
+  },
+  "villaggio→fiume_alla_latitudine_del_villaggio": {
+   "metri": 1511,
+   "stima_s": {
+    "piedi": 559.6,
+    "corsa": 177.8,
+    "crociera": 29.1,
+    "scatto": 13.1
+   }
+  },
+  "villaggio→sorgente_m1_2": {
+   "metri": 3743,
+   "stima_s": {
+    "piedi": 1386.4,
+    "corsa": 440.4,
+    "crociera": 72,
+    "scatto": 32.6
+   }
+  },
+  "sorgente_m1_2→foce_fiume": {
+   "metri": 4803,
+   "stima_s": {
+    "piedi": 1779,
+    "corsa": 565.1,
+    "crociera": 92.4,
+    "scatto": 41.8
+   }
+  },
+  "villaggio→rocca_sospesa": {
+   "metri": 4391,
+   "stima_s": {
+    "piedi": 1626.3,
+    "corsa": 516.6,
+    "crociera": 84.4,
+    "scatto": 38.2
+   }
+  },
+  "sorgente_m1_2→rocca_sospesa": {
+   "metri": 2660,
+   "stima_s": {
+    "piedi": 985,
+    "corsa": 312.9,
+    "crociera": 51.1,
+    "scatto": 23.1
+   }
+  },
+  "villaggio→vulcano": {
+   "metri": 5121,
+   "stima_s": {
+    "piedi": 1896.7,
+    "corsa": 602.5,
+    "crociera": 98.5,
+    "scatto": 44.5
+   }
+  }
+ },
+ "attraversamenti": {
+  "geometria_guadi": [
+   {
+    "z_da": -2300,
+    "z_a": -2100,
+    "metri": 210,
+    "regione": "Picchi di Gelo"
+   }
+  ],
+  "nav_arin_regola_presente": true,
+  "nav_arin": {
+   "campioni": 25,
+   "attraversa": []
+  },
+  "nav_personaggi": {
+   "area_raggio_m": 420,
+   "minH": 4,
+   "maxSlope": 0.9,
+   "fiume_dentro_area": false,
+   "piano_villaggio_faro": false
+  }
+ },
+ "partenza_risveglio_sorgente": {
+  "partenza": {
+   "x": -2260,
+   "y": 120,
+   "z": 1790,
+   "sopra_terreno": 98
+  },
+  "risveglio": {
+   "x": -2260,
+   "y": 120,
+   "z": 1790,
+   "sopra_terreno": 98
+  }
+ },
+ "percorsi": {
+  "primoVolo": {
+   "punti": 8,
+   "lunghezza_m": 2036,
+   "quota_min": 109,
+   "quota_max": 151,
+   "margine_min_sul_terreno": 45
+  },
+  "fiume": {
+   "punti": 10,
+   "lunghezza_m": 3820,
+   "quota_min": 9,
+   "quota_max": 9,
+   "margine_min_sul_terreno": 9
+  },
+  "scaglie": {
+   "punti": 5,
+   "lunghezza_m": 3304,
+   "quota_min": 6,
+   "quota_max": 6,
+   "margine_min_sul_terreno": 5.4
+  },
+  "fiordo": {
+   "punti": 8,
+   "lunghezza_m": 4594,
+   "quota_min": 20,
+   "quota_max": 172,
+   "margine_min_sul_terreno": 20
+  },
+  "isole": {
+   "punti": 11,
+   "lunghezza_m": 5441,
+   "quota_min": 340,
+   "quota_max": 640,
+   "margine_min_sul_terreno": 294.4
+  },
+  "nubi": {
+   "punti": 10,
+   "lunghezza_m": 5006,
+   "quota_min": 1010,
+   "quota_max": 1100,
+   "margine_min_sul_terreno": 994.5
+  }
+ },
+ "missioni_giocabili": [
+  {
+   "id": "m1.1",
+   "regione": "Corvaldo",
+   "xp": 98,
+   "monete": 85,
+   "pe_drago": 70,
+   "passi": [
+    "rings:8"
+   ]
+  },
+  {
+   "id": "m1.2",
+   "regione": "Selvafonda",
+   "xp": 114,
+   "monete": 85,
+   "pe_drago": 70,
+   "passi": [
+    "reach",
+    "rings:10",
+    "collect:5"
+   ]
+  },
+  {
+   "id": "m1.3",
+   "regione": "Specchio di Nebbia",
+   "xp": 123,
+   "monete": 85,
+   "pe_drago": 70,
+   "passi": [
+    "reach",
+    "altitude"
+   ]
+  },
+  {
+   "id": "m2.1",
+   "regione": "Specchio di Nebbia",
+   "xp": 504,
+   "monete": 110,
+   "pe_drago": 100,
+   "passi": [
+    "destroy:galleon"
+   ]
+  },
+  {
+   "id": "s.corsa1",
+   "regione": "Corvaldo",
+   "xp": 82,
+   "monete": 70,
+   "pe_drago": 50,
+   "passi": [
+    "rings:8"
+   ]
+  },
+  {
+   "id": "s.corsa2",
+   "regione": "Specchio di Nebbia",
+   "xp": 378,
+   "monete": 90,
+   "pe_drago": 70,
+   "passi": [
+    "rings:11"
+   ]
+  },
+  {
+   "id": "s.corsa3",
+   "regione": "Specchio di Nebbia",
+   "xp": 843,
+   "monete": 110,
+   "pe_drago": 90,
+   "passi": [
+    "altitude",
+    "rings:10"
+   ]
+  },
+  {
+   "id": "s.uova",
+   "regione": "Tutte",
+   "xp": 1260,
+   "monete": 90,
+   "pe_drago": 70,
+   "passi": [
+    "collect:eggs"
+   ]
+  },
+  {
+   "id": "s.torri",
+   "regione": "Tutte",
+   "xp": 1102,
+   "monete": 90,
+   "pe_drago": 70,
+   "passi": [
+    "destroy:towers"
+   ]
+  }
+ ],
+ "oggetti_a_indice": {
+  "uova": [
+   [
+    1050,
+    394,
+    -600
+   ],
+   [
+    1950,
+    614,
+    450
+   ],
+   [
+    1500,
+    734,
+    -800
+   ],
+   [
+    -413,
+    53,
+    400
+   ],
+   [
+    -1650,
+    97,
+    -900
+   ],
+   [
+    -300,
+    599,
+    -2600
+   ],
+   [
+    2750,
+    366,
+    2900
+   ],
+   [
+    600,
+    73,
+    2400
+   ],
+   [
+    -2700,
+    85,
+    1500
+   ],
+   [
+    2900,
+    115,
+    -1200
+   ]
+  ],
+  "torri": [
+   [
+    -900,
+    5,
+    -400
+   ],
+   [
+    300,
+    76,
+    1600
+   ],
+   [
+    -200,
+    233,
+    -2150
+   ],
+   [
+    2450,
+    121,
+    -1650
+   ],
+   [
+    -1500,
+    126,
+    600
+   ]
+  ],
+  "isole": [
+   {
+    "nome": "Rocca Sospesa",
+    "x": 1500,
+    "y": 520,
+    "z": -150,
+    "r": 150
+   },
+   {
+    "nome": null,
+    "x": 1050,
+    "y": 380,
+    "z": -600,
+    "r": 70
+   },
+   {
+    "nome": null,
+    "x": 1900,
+    "y": 430,
+    "z": -650,
+    "r": 80
+   },
+   {
+    "nome": null,
+    "x": 2200,
+    "y": 330,
+    "z": 0,
+    "r": 60
+   },
+   {
+    "nome": null,
+    "x": 1950,
+    "y": 600,
+    "z": 450,
+    "r": 90
+   },
+   {
+    "nome": null,
+    "x": 1100,
+    "y": 300,
+    "z": 300,
+    "r": 55
+   },
+   {
+    "nome": null,
+    "x": 800,
+    "y": 460,
+    "z": -150,
+    "r": 65
+   },
+   {
+    "nome": null,
+    "x": 1500,
+    "y": 720,
+    "z": -800,
+    "r": 75
+   },
+   {
+    "nome": null,
+    "x": 2400,
+    "y": 520,
+    "z": -400,
+    "r": 60
+   },
+   {
+    "nome": null,
+    "x": 1300,
+    "y": 420,
+    "z": 700,
+    "r": 70
+   },
+   {
+    "nome": null,
+    "x": 1700,
+    "y": 280,
+    "z": -1000,
+    "r": 50
+   },
+   {
+    "nome": null,
+    "x": 2500,
+    "y": 380,
+    "z": 500,
+    "r": 55
+   }
+  ],
+  "edifici": [
+   {
+    "id": "sala",
+    "x": -2300,
+    "z": 2050
+   },
+   {
+    "id": "stalle",
+    "x": -2150,
+    "z": 1900
+   },
+   {
+    "id": "fucina",
+    "x": -2440,
+    "z": 1930
+   },
+   {
+    "id": "mercato",
+    "x": -2200,
+    "z": 2220
+   },
+   {
+    "id": "torre",
+    "x": -2480,
+    "z": 2200
+   },
+   {
+    "id": "porto",
+    "x": -2050,
+    "z": 2300
+   }
+  ],
+  "regioni": [
+   "Brughiere di Vento",
+   "Corvaldo",
+   "Mare di Cenere",
+   "Picchi di Gelo",
+   "Selvafonda",
+   "Specchio di Nebbia"
+  ],
+  "missioni_principali": [
+   "m1.1",
+   "m1.2",
+   "m1.3",
+   "m2.1",
+   "m2.2",
+   "m2.3",
+   "m3.1",
+   "m3.2",
+   "m3.3",
+   "m4.1",
+   "m4.2",
+   "m4.3",
+   "m5.1",
+   "m5.2",
+   "m5.3",
+   "m6.1",
+   "m6.2",
+   "m6.3",
+   "m7.1",
+   "m7.2",
+   "m7.3",
+   "m8.1",
+   "m8.2",
+   "m8.3",
+   "m9.1",
+   "m9.2",
+   "m9.3",
+   "m10.1",
+   "m10.2",
+   "m10.3",
+   "m11.1",
+   "m11.2",
+   "m11.3",
+   "m12.1",
+   "m12.2",
+   "m12.3"
+  ],
+  "secondarie": [
+   "s.corsa1",
+   "s.corsa2",
+   "s.corsa3",
+   "s.corsa4",
+   "s.corsa5",
+   "s.corsa6",
+   "s.corsa7",
+   "s.corsa8",
+   "s.corsa9",
+   "s.corsa10",
+   "s.uova",
+   "s.torri",
+   "s.storia1",
+   "s.storia2",
+   "s.storia3",
+   "s.storia4",
+   "s.storia5",
+   "s.storia6",
+   "s.storia7",
+   "s.storia8",
+   "s.storia9",
+   "s.storia10",
+   "s.storia11",
+   "s.storia12",
+   "s.storia13",
+   "s.storia14",
+   "s.storia15",
+   "s.storia16",
+   "s.storia17",
+   "s.storia18",
+   "s.storia19",
+   "s.storia20",
+   "s.drago1",
+   "s.drago2",
+   "s.drago3",
+   "s.drago4",
+   "s.drago5",
+   "s.drago6",
+   "s.drago7",
+   "s.drago8",
+   "s.drago9",
+   "s.drago10",
+   "s.drago11",
+   "s.drago12",
+   "s.citta1",
+   "s.citta2",
+   "s.citta3",
+   "s.citta4",
+   "s.citta5",
+   "s.citta6",
+   "s.citta7",
+   "s.citta8",
+   "s.legenda1",
+   "s.legenda2",
+   "s.legenda3",
+   "s.legenda4",
+   "s.legenda5",
+   "s.legenda6",
+   "s.legenda7",
+   "s.legenda8"
+  ]
+ },
+ "difetti_attuali": {
+  "faro_in_acqua": {
+   "terreno_m": -30,
+   "presente": true
+  },
+  "partenza_in_volo": {
+   "quota_sopra_terreno": 98,
+   "presente": true
+  },
+  "nessun_guado_nella_zona_giocabile": {
+   "guadi_fuori_dai_picchi": 0,
+   "presente": true
+  },
+  "mare_vuoto_oltre_la_terra_m": {
+   "confine": 4600,
+   "terra_max": 3575,
+   "fascia": 1025
+  }
+ },
+ "validatore": {
+  "exit": 0,
+  "righe": [
+   "Storia: 36 missioni, 10.0 h · Secondarie: 60, 15.4 h · Totale 25.5 h",
+   "Livello a fine storia (solo principali): 40 · con tutte le secondarie e attività: 59 · PE per il 100: 2064976",
+   "OK: nessun errore"
+  ]
+ }
+}
